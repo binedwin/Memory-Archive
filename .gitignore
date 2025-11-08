@@ -1,0 +1,61 @@
+# 🔐 민감한 정보
+.env
+.env.local
+*.key
+**/config/secrets.json
+
+# 🐍 Python (Vision AI)
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+**/*.pyc
+
+# 📦 가상환경
+**/venv/
+**/env/
+**/ENV/
+**/.venv
+
+# 🎨 IDE/에디터
+.cursor/
+.vscode/
+.idea/
+*.swp
+*.swo
+**/.DS_Store
+
+# 📊 Vision AI - 생성된 결과물 (선택적)
+vision/results/*.json
+vision/generated_images/*.png
+!vision/results/.gitkeep
+!vision/generated_images/.gitkeep
+
+# 🤖 모델 파일 (용량 큰 경우)
+*.pt
+*.pth
+*.onnx
+*.h5
+*.safetensors
+
+# 📝 로그
+*.log
+**/*.log
+
+# 🌐 Node.js (Front)
+**/node_modules/
+**/dist/
+**/build/
+**/.next/
+**/.nuxt/
+
+# 🧪 테스트 커버리지
+**/coverage/
+**/.pytest_cache/
+**/.coverage
+
+# 📱 OS 파일
+.DS_Store
+Thumbs.db
+desktop.ini

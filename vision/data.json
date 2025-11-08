@@ -1,0 +1,20 @@
+{
+  "metadata": {
+    "image_path": "image.png",
+    "image_name": "image",
+    "analysis_timestamp": "2025-11-04T21:29:44.209292",
+    "processing_time_seconds": 6.999
+  },
+  "vision_analysis": {
+    "raw_objects": [
+      "person"
+    ],
+    "era_style": "Traditional Korean Style, Formal Posed Photo",
+    "emotion_vibe": "Joy And Happiness, Love And Affection, Melancholy And Longing",
+    "descriptive_caption": "a photography of a young man in a hospital room"
+  },
+  "statistics": {
+    "total_objects_detected": 1,
+    "analysis_version": "1.0.0"
+  }
+}
