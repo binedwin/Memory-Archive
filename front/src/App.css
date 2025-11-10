@@ -1,0 +1,605 @@
+.app-wrapper {
+  min-height: 100vh;
+  background-color: #F5F5E6;
+}
+
+.app-container {
+  height: 100vh;
+  background-color: transparent;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+/* 상단 헤더 */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 20px;
+  background-color: #EDEDE0;
+  border-bottom: 1px solid #D5D5C8;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.header-left:hover {
+  opacity: 0.8;
+}
+
+.logo {
+  height: 40px;
+  width: auto;
+  object-fit: contain;
+}
+
+.service-title {
+  font-size: 28px;
+  font-weight: bold;
+  color: #333;
+  margin: 0;
+}
+
+.header-nav {
+  display: flex;
+  gap: 30px;
+}
+
+.desktop-only {
+  display: block;
+}
+
+.mobile-only {
+  display: none;
+}
+
+.nav-link {
+  color: #555;
+  text-decoration: none;
+  font-size: 16px;
+  transition: color 0.2s;
+}
+
+.nav-link:hover {
+  color: #333;
+}
+
+/* 메인 콘텐츠 영역 */
+.main-content {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 2fr 1.5fr;
+  gap: 30px;
+  padding: 30px 40px;
+  max-width: 1600px;
+  margin: 0 auto;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 왼쪽 패널 */
+.left-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.activity-log-button {
+  background-color: #E0E0E0;
+  color: #555;
+  padding: 12px 24px;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  align-self: flex-start;
+  text-decoration: none;
+  display: inline-block;
+  text-align: center;
+}
+
+.activity-log-button:hover {
+  background-color: #D0D0D0;
+}
+
+.image-display-area {
+  background-color: #F0F0E6;
+  border-radius: 12px;
+  border: 1px solid #E5E5DC;
+  flex: 1;
+  min-height: 0;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+.main-image-section {
+  flex: 1;
+  min-height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  overflow: hidden;
+  width: 100%;
+  position: relative;
+  box-sizing: border-box;
+  
+  /* Frame.png 액자 테두리 적용 */
+  border-width: 30px;
+  border-style: solid;
+  border-image: url('./assets/Frame.png') 100 fill / 30px / 0 stretch;
+  background-clip: padding-box;
+}
+
+.main-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.image-placeholder {
+  color: #888;
+  font-size: 18px;
+  text-align: center;
+}
+
+.thumbnail-section {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px 15px 20px;
+  background-color: #EAEAE0;
+  border-top: 1px solid #D0D0C6;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.thumbnail-section::-webkit-scrollbar {
+  height: 6px;
+}
+
+.thumbnail-section::-webkit-scrollbar-thumb {
+  background-color: #C0C0B0;
+  border-radius: 3px;
+}
+
+.thumbnail-section::-webkit-scrollbar-track {
+  background-color: #EAEAE0;
+}
+
+.thumbnail-container {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.thumbnail {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 6px;
+  cursor: pointer;
+  border: 3px solid transparent;
+  transition: border-color 0.2s, transform 0.2s;
+  display: block;
+}
+
+.thumbnail:hover {
+  transform: scale(1.05);
+}
+
+.thumbnail.active {
+  border-color: #5cb85c;
+}
+
+.delete-thumbnail-button {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 24px;
+  height: 24px;
+  background-color: rgba(255, 0, 0, 0.8);
+  color: white;
+  border: 2px solid white;
+  border-radius: 50%;
+  font-size: 18px;
+  font-weight: bold;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background-color 0.2s, transform 0.2s;
+  z-index: 10;
+}
+
+.delete-thumbnail-button:hover {
+  background-color: rgba(255, 0, 0, 1);
+  transform: scale(1.1);
+}
+
+.add-image-button {
+  flex-shrink: 0;
+  width: 80px;
+  height: 80px;
+  background-color: #FF4444;
+  color: white;
+  border: 2px solid #CC0000;
+  border-radius: 6px;
+  font-size: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.2s;
+  padding: 0;
+  line-height: 1;
+}
+
+.add-image-button:hover {
+  background-color: #FF6666;
+  transform: scale(1.05);
+}
+
+
+/* 오른쪽 패널 - 채팅 */
+.right-panel {
+  display: flex;
+  flex-direction: column;
+  background-color: #FFFFFF;
+  border-radius: 12px;
+  border: 1px solid #E0E0E0;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+  height: 100%;
+}
+
+.chat-content {
+  flex: 1;
+  padding: 30px;
+  overflow-y: auto;
+  color: #888;
+  font-size: 18px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chat-placeholder {
+  text-align: center;
+  line-height: 1.6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+}
+
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+.chat-message {
+  display: flex;
+  width: 100%;
+}
+
+.chat-message.ai-message {
+  justify-content: flex-start;
+}
+
+.chat-message.user-message {
+  justify-content: flex-end;
+}
+
+.message-bubble {
+  max-width: 75%;
+  padding: 12px 16px;
+  border-radius: 18px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  position: relative;
+}
+
+.ai-message .message-bubble {
+  background-color: #F0F0F0;
+  color: #333;
+  border-bottom-left-radius: 4px;
+}
+
+.user-message .message-bubble {
+  background-color: #8B7355;
+  color: white;
+  border-bottom-right-radius: 4px;
+}
+
+.message-text {
+  margin: 0;
+  line-height: 1.5;
+  word-wrap: break-word;
+  flex: 1;
+}
+
+.speaker-button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.7;
+  transition: opacity 0.2s, transform 0.2s;
+  flex-shrink: 0;
+  min-width: 24px;
+  height: 24px;
+}
+
+.speaker-button:hover {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+.speaker-button:active {
+  transform: scale(0.95);
+}
+
+.chat-input-area {
+  display: flex;
+  padding: 20px;
+  border-top: 1px solid #E0E0E0;
+  background-color: #F8F8F8;
+  align-items: center;
+  gap: 10px;
+}
+
+.message-input {
+  flex: 1;
+  border: 1px solid #D0D0D0;
+  border-radius: 20px;
+  padding: 12px 20px;
+  font-size: 16px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.message-input:focus {
+  border-color: #A0A0A0;
+}
+
+.voice-button {
+  background-color: #E0E0E0;
+  border: none;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  font-size: 20px;
+  padding: 0;
+}
+
+.voice-button:hover {
+  background-color: #D0D0D0;
+}
+
+.voice-button.recording {
+  background-color: #FF4444;
+  color: white;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+.send-button {
+  background-color: #8B7355;
+  color: white;
+  padding: 12px 24px;
+  border: none;
+  border-radius: 20px;
+  font-size: 18px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  white-space: nowrap;
+}
+
+.send-button:hover {
+  background-color: #6B5940;
+}
+
+/* 반응형 디자인 */
+@media (max-width: 1024px) {
+  .main-content {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    overflow: hidden;
+  }
+  
+  .right-panel {
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 768px) {
+  /* 헤더 모바일 스타일 */
+  .header {
+    padding: 5px 20px;
+    flex-direction: row;
+    gap: 15px;
+    align-items: center;
+  }
+  
+  .header-left {
+    gap: 10px;
+  }
+  
+  .service-title {
+    font-size: 21px;
+  }
+  
+  .header-nav {
+    gap: 15px;
+  }
+  
+  .nav-link {
+    font-size: 13px;
+  }
+  
+  .logo {
+    height: 32px;
+  }
+  
+  .desktop-only {
+    display: none;
+  }
+  
+  .mobile-only {
+    display: block;
+  }
+  
+  .activity-log-button.mobile-only {
+    width: 100%;
+    max-width: 200px;
+    padding: 10px 20px;
+    font-size: 14px;
+  }
+  
+  /* 메인 콘텐츠 모바일 스타일 */
+  .main-content {
+    padding: 15px;
+    gap: 15px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  
+  .left-panel {
+    flex: 1;
+    min-height: 0;
+    gap: 15px;
+    overflow: hidden;
+  }
+  
+  .image-display-area {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  
+  .main-image-section {
+    flex: 1;
+    min-height: 200px;
+    /* 모바일에서는 더 얇은 액자 테두리 */
+    border-width: 20px;
+    border-image: url('./assets/Frame.png') 100 fill / 20px / 0 stretch;
+    padding: 0;
+  }
+  
+  .thumbnail {
+    width: 70px;
+    height: 70px;
+  }
+  
+  /* 모바일에서 썸네일과 +버튼을 일반 레이아웃으로 배치 */
+  .thumbnail-section {
+    padding: 10px 15px 15px 15px;
+  }
+  
+  .add-image-button {
+    position: static;
+    width: 70px;
+    height: 70px;
+    border-radius: 6px;
+    font-size: 40px;
+    border: 2px solid #CC0000;
+    z-index: auto;
+  }
+  
+  /* 채팅 영역 모바일 스타일 */
+  .right-panel {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  
+  .chat-content {
+    padding: 20px;
+    font-size: 16px;
+  }
+
+  .chat-messages {
+    gap: 12px;
+  }
+
+  .message-bubble {
+    max-width: 85%;
+    padding: 10px 14px;
+  }
+
+  .message-text {
+    font-size: 15px;
+  }
+
+  .speaker-button {
+    font-size: 14px;
+    min-width: 20px;
+    height: 20px;
+  }
+  
+  .chat-input-area {
+    padding: 15px;
+  }
+  
+  .message-input {
+    font-size: 14px;
+    padding: 10px 15px;
+  }
+  
+  .voice-button {
+    width: 40px;
+    height: 40px;
+    font-size: 18px;
+  }
+  
+  .send-button {
+    padding: 10px 20px;
+    font-size: 13px;
+  }
+}

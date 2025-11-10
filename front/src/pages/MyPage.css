@@ -1,0 +1,128 @@
+.mypage-header {
+  justify-content: space-between;
+}
+
+.mypage-content {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 40px 20px;
+  background-color: transparent;
+}
+
+.mypage-container {
+  max-width: 800px;
+  width: 100%;
+  background-color: #FFFFFF;
+  border-radius: 12px;
+  padding: 40px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.mypage-title {
+  font-size: 28px;
+  font-weight: bold;
+  color: #8B7355;
+  margin: 0 0 30px 0;
+  padding-bottom: 15px;
+  border-bottom: 2px solid #E5E5DC;
+}
+
+.info-section {
+  margin-bottom: 40px;
+}
+
+.info-item {
+  display: flex;
+  margin-bottom: 20px;
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.info-item::before {
+  content: "•";
+  margin-right: 15px;
+  color: #8B7355;
+  font-weight: bold;
+}
+
+.info-label {
+  font-weight: 500;
+  color: #333;
+  margin-right: 10px;
+  min-width: 120px;
+}
+
+.info-value {
+  color: #555;
+}
+
+.reminiscence-section {
+  margin-top: 40px;
+  padding-top: 30px;
+  border-top: 1px solid #E5E5DC;
+}
+
+.reminiscence-title {
+  font-size: 24px;
+  font-weight: bold;
+  color: #8B7355;
+  margin: 0 0 25px 0;
+}
+
+.reminiscence-section .info-item {
+  padding-left: 20px;
+}
+
+/* 모바일 반응형 */
+@media (max-width: 768px) {
+  .mypage-content {
+    padding: 20px 15px;
+  }
+  
+  .mypage-container {
+    padding: 25px 20px;
+  }
+  
+  .mypage-title {
+    font-size: 24px;
+    margin-bottom: 25px;
+  }
+  
+  .reminiscence-title {
+    font-size: 20px;
+    margin-bottom: 20px;
+  }
+  
+  .info-item {
+    font-size: 16px;
+    flex-direction: column;
+    margin-bottom: 15px;
+  }
+  
+  .info-label {
+    min-width: auto;
+    margin-bottom: 5px;
+    font-weight: 600;
+  }
+  
+  .info-value {
+    padding-left: 20px;
+  }
+  
+  .header.mypage-header {
+    flex-direction: row;
+    align-items: center;
+  }
+  
+  .header-left {
+    gap: 10px;
+  }
+  
+  .service-title {
+    font-size: 20px;
+  }
+}
+
+
