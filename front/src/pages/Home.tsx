@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import Header from '../components/Header'
 import { ImageData } from '../types'
 import { NAVIGATION_LINKS } from '../constants'
@@ -30,6 +30,7 @@ const dummyMessages: ChatMessage[] = [
 ]
 
 function Home() {
+  const navigate = useNavigate()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const chatContentRef = useRef<HTMLDivElement>(null)
   const messageInputRef = useRef<HTMLInputElement>(null)
@@ -41,6 +42,14 @@ function Home() {
   const [messages] = useState<ChatMessage[]>(dummyMessages)
   const [isRecording, setIsRecording] = useState(false)
   const [messageInput, setMessageInput] = useState('')
+
+  // 로그인 체크
+  useEffect(() => {
+    const user = localStorage.getItem('user')
+    if (!user) {
+      navigate('/login', { replace: true, state: { from: '/' } })
+    }
+  }, [navigate])
 
   // 채팅창이 업데이트될 때마다 맨 아래로 스크롤
   useEffect(() => {

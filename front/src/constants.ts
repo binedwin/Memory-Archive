@@ -17,10 +17,12 @@ export const NAVIGATION_LINKS = {
   ],
   ACTIVITY_LOG: [
     { to: '/', label: '홈으로' },
+    { to: '/mypage', label: '내정보' },
     { to: '/login', label: '로그아웃' },
   ],
   MYPAGE: [
     { to: '/', label: '홈으로' },
+    { to: '/activity-log', label: '활동기록' },
     { to: '/login', label: '로그아웃' },
   ],
 } as const

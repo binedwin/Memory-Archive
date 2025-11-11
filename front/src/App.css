@@ -3,6 +3,14 @@
   background-color: #F5F5E6;
 }
 
+/* 데스크톱에서만 배경 이미지 표시 */
+.app-wrapper.with-background {
+  background-image: url('./assets/background-left.png'), url('./assets/background-right.png');
+  background-position: left center, right center;
+  background-repeat: no-repeat, no-repeat;
+  background-size: auto 100%, auto 100%;
+}
+
 .app-container {
   height: 100vh;
   background-color: transparent;
@@ -277,7 +285,7 @@
   padding: 30px;
   overflow-y: auto;
   color: #888;
-  font-size: 18px;
+  font-size: 28px;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -339,6 +347,7 @@
   line-height: 1.5;
   word-wrap: break-word;
   flex: 1;
+  font-size: 20px;
 }
 
 .speaker-button {
@@ -455,6 +464,12 @@
 }
 
 @media (max-width: 768px) {
+  /* 모바일에서는 배경 이미지 제거하고 단색 배경만 사용 */
+  .app-wrapper.with-background {
+    background-image: none;
+    background-color: #F5F5E6;
+  }
+  
   /* 헤더 모바일 스타일 */
   .header {
     padding: 5px 20px;
@@ -561,7 +576,7 @@
   
   .chat-content {
     padding: 20px;
-    font-size: 16px;
+    font-size: 26px;
   }
 
   .chat-messages {
@@ -574,7 +589,7 @@
   }
 
   .message-text {
-    font-size: 15px;
+    font-size: 18px;
   }
 
   .speaker-button {

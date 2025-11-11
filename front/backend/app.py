@@ -14,7 +14,16 @@ import tempfile
 
 # 데이터베이스 관련 import
 from database import get_db, test_connection, close_db
-from models import Account, AccountImage, Chat, Record
+from models import (
+    Account, AccountImage, Chat, Record,
+    AccountCreate, AccountResponse, AccountLogin
+)
+
+# 인증 서비스 import
+from auth_service import (
+    hash_password, verify_password,
+    validate_password, validate_user_id, validate_name, validate_gender
+)
 
 # TTS 서비스 import
 try:
@@ -184,6 +193,235 @@ async def db_test(db: AsyncSession = Depends(get_db)):
         )
 
 
+# ============================================================
+# 인증 API (회원가입, 로그인)
+# ============================================================
+
+@app.post("/api/auth/register", response_model=AccountResponse, status_code=201)
+async def register(account_data: AccountCreate, db: AsyncSession = Depends(get_db)):
+    """
+    회원가입 API
+    
+    Args:
+        account_data: 회원가입 정보 (user_id, password, name, gender, birth_date, hometown, summary)
+        db: 데이터베이스 세션
+        
+    Returns:
+        AccountResponse: 생성된 계정 정보 (비밀번호 제외)
+    """
+    try:
+        # 1. 입력 데이터 유효성 검증
+        is_valid, error_msg = validate_user_id(account_data.user_id)
+        if not is_valid:
+            raise HTTPException(status_code=400, detail=error_msg)
+        
+        is_valid, error_msg = validate_password(account_data.password)
+        if not is_valid:
+            raise HTTPException(status_code=400, detail=error_msg)
+        
+        is_valid, error_msg = validate_name(account_data.name)
+        if not is_valid:
+            raise HTTPException(status_code=400, detail=error_msg)
+        
+        is_valid, error_msg = validate_gender(account_data.gender)
+        if not is_valid:
+            raise HTTPException(status_code=400, detail=error_msg)
+        
+        # 2. 중복 ID 확인
+        existing_user = await db.execute(
+            select(Account).where(Account.user_id == account_data.user_id)
+        )
+        if existing_user.scalar_one_or_none():
+            raise HTTPException(
+                status_code=409, 
+                detail="이미 사용 중인 아이디입니다."
+            )
+        
+        # 3. 비밀번호 암호화
+        hashed_password = hash_password(account_data.password)
+        
+        # 4. 새 계정 생성
+        new_account = Account(
+            user_id=account_data.user_id,
+            password=hashed_password,
+            name=account_data.name,
+            gender=account_data.gender,
+            birth_date=account_data.birth_date,
+            hometown=account_data.hometown,
+            summary=account_data.summary
+        )
+        
+        db.add(new_account)
+        await db.commit()
+        await db.refresh(new_account)
+        
+        # 5. 응답 반환 (비밀번호 제외)
+        return AccountResponse(
+            user_id=new_account.user_id,
+            name=new_account.name,
+            gender=new_account.gender,
+            birth_date=new_account.birth_date,
+            hometown=new_account.hometown,
+            summary=new_account.summary
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=f"회원가입 중 오류가 발생했습니다: {str(e)}"
+        )
+
+
+@app.post("/api/auth/login")
+async def login(login_data: AccountLogin, db: AsyncSession = Depends(get_db)):
+    """
+    로그인 API
+    
+    Args:
+        login_data: 로그인 정보 (user_id, password)
+        db: 데이터베이스 세션
+        
+    Returns:
+        dict: 로그인 결과 및 사용자 정보
+    """
+    try:
+        # 1. 사용자 조회
+        result = await db.execute(
+            select(Account).where(Account.user_id == login_data.user_id)
+        )
+        user = result.scalar_one_or_none()
+        
+        # 2. 사용자 존재 여부 확인
+        if not user:
+            raise HTTPException(
+                status_code=401,
+                detail="아이디 또는 비밀번호가 올바르지 않습니다."
+            )
+        
+        # 3. 비밀번호 검증
+        if not verify_password(login_data.password, user.password):
+            raise HTTPException(
+                status_code=401,
+                detail="아이디 또는 비밀번호가 올바르지 않습니다."
+            )
+        
+        # 4. 로그인 성공 응답
+        return {
+            "success": True,
+            "message": "로그인에 성공했습니다.",
+            "user": {
+                "user_id": user.user_id,
+                "name": user.name,
+                "gender": user.gender,
+                "birth_date": str(user.birth_date),
+                "hometown": user.hometown,
+                "summary": user.summary
+            }
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"로그인 중 오류가 발생했습니다: {str(e)}"
+        )
+
+
+@app.get("/api/auth/check-id/{user_id}")
+async def check_user_id(user_id: str, db: AsyncSession = Depends(get_db)):
+    """
+    아이디 중복 확인 API
+    
+    Args:
+        user_id: 확인할 사용자 ID
+        db: 데이터베이스 세션
+        
+    Returns:
+        dict: 사용 가능 여부
+    """
+    try:
+        # 1. ID 유효성 검증
+        is_valid, error_msg = validate_user_id(user_id)
+        if not is_valid:
+            return {
+                "available": False,
+                "message": error_msg
+            }
+        
+        # 2. 중복 확인
+        result = await db.execute(
+            select(Account).where(Account.user_id == user_id)
+        )
+        existing_user = result.scalar_one_or_none()
+        
+        if existing_user:
+            return {
+                "available": False,
+                "message": "이미 사용 중인 아이디입니다."
+            }
+        
+        return {
+            "available": True,
+            "message": "사용 가능한 아이디입니다."
+        }
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"아이디 확인 중 오류가 발생했습니다: {str(e)}"
+        )
+
+
+@app.get("/api/auth/user/{user_id}")
+async def get_user_info(user_id: str, db: AsyncSession = Depends(get_db)):
+    """
+    사용자 정보 조회 API
+    
+    Args:
+        user_id: 조회할 사용자 ID
+        db: 데이터베이스 세션
+        
+    Returns:
+        AccountResponse: 사용자 정보 (비밀번호 제외)
+    """
+    try:
+        result = await db.execute(
+            select(Account).where(Account.user_id == user_id)
+        )
+        user = result.scalar_one_or_none()
+        
+        if not user:
+            raise HTTPException(
+                status_code=404,
+                detail="사용자를 찾을 수 없습니다."
+            )
+        
+        return AccountResponse(
+            user_id=user.user_id,
+            name=user.name,
+            gender=user.gender,
+            birth_date=user.birth_date,
+            hometown=user.hometown,
+            summary=user.summary
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"사용자 정보 조회 중 오류가 발생했습니다: {str(e)}"
+        )
+
+
+# ============================================================
+# TTS/STT API
+# ============================================================
+
 @app.post("/api/tts", responses={
     200: {"content": {"audio/mpeg": {}}, "description": "음성 파일"},
     400: {"model": ErrorResponse},
@@ -278,10 +516,14 @@ if __name__ == '__main__':
     print("API 문서 (Swagger UI): http://localhost:5000/docs")
     print("API 문서 (ReDoc): http://localhost:5000/redoc")
     print("API Endpoints:")
-    print("  - GET  /api/health     : 서버 상태 확인")
-    print("  - GET  /api/db/status  : DB 연결 상태 확인")
-    print("  - GET  /api/db/test    : DB 쿼리 테스트")
-    print("  - POST /api/tts        : 텍스트 음성 변환 (TTS)")
-    print("  - POST /api/stt        : 음성 텍스트 변환 (STT)")
+    print("  - GET  /api/health              : 서버 상태 확인")
+    print("  - GET  /api/db/status           : DB 연결 상태 확인")
+    print("  - GET  /api/db/test             : DB 쿼리 테스트")
+    print("  - POST /api/auth/register       : 회원가입")
+    print("  - POST /api/auth/login          : 로그인")
+    print("  - GET  /api/auth/check-id/{id}  : ID 중복 확인")
+    print("  - GET  /api/auth/user/{id}      : 사용자 정보 조회")
+    print("  - POST /api/tts                 : 텍스트 음성 변환 (TTS)")
+    print("  - POST /api/stt                 : 음성 텍스트 변환 (STT)")
     print("=" * 50)
     uvicorn.run(app, host="0.0.0.0", port=5000)

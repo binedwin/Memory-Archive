@@ -1,19 +1,64 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useEffect } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import Logo from '../components/Logo'
 import { SERVICE_NAME } from '../constants'
 import './Login.css'
 
 function Login() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [userId, setUserId] = useState('')
   const [password, setPassword] = useState('')
+  const [showLoginRequired, setShowLoginRequired] = useState(false)
 
-  const handleLogin = (e: React.FormEvent) => {
+  // 로그인 필요 메시지 표시 (리다이렉트된 경우)
+  useEffect(() => {
+    // 이전 페이지가 로그인이 필요한 페이지였는지 확인
+    const from = location.state?.from
+    if (from && from !== '/login' && from !== '/signup') {
+      setShowLoginRequired(true)
+      // 3초 후 메시지 숨김
+      const timer = setTimeout(() => setShowLoginRequired(false), 3000)
+      return () => clearTimeout(timer)
+    }
+  }, [location])
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
-    // 로그인 로직은 추후 구현
-    // 임시로 홈으로 이동
-    navigate('/')
+    
+    // 입력 검증
+    if (!userId || !password) {
+      alert('아이디와 비밀번호를 입력해주세요.')
+      return
+    }
+    
+    // 로그인 API 호출
+    try {
+      const response = await fetch('http://localhost:5000/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          user_id: userId,
+          password: password
+        })
+      })
+      
+      if (response.ok) {
+        const data = await response.json()
+        // 사용자 정보를 localStorage에 저장 (추후 Context API나 상태관리 라이브러리로 개선 가능)
+        localStorage.setItem('user', JSON.stringify(data.user))
+        alert(`${data.user.name}님, 환영합니다!`)
+        navigate('/')
+      } else {
+        const error = await response.json()
+        alert(error.detail || '로그인에 실패했습니다.')
+      }
+    } catch (error) {
+      console.error('로그인 오류:', error)
+      alert('서버와의 연결에 실패했습니다. 잠시 후 다시 시도해주세요.')
+    }
   }
 
   const handleSignup = () => {
@@ -28,6 +73,13 @@ function Login() {
         </div>
         
         <h1 className="login-service-title">{SERVICE_NAME}</h1>
+
+        {/* 로그인 필요 메시지 */}
+        {showLoginRequired && (
+          <div className="login-required-message">
+            ⚠️ 로그인이 필요합니다.
+          </div>
+        )}
         
         <div className="login-form-container">
           <h2 className="login-form-title">로그인</h2>

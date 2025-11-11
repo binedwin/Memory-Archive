@@ -4,8 +4,6 @@ import MyPage from './pages/MyPage'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import ActivityLog from './pages/ActivityLog'
-import backgroundLeftImage from './assets/background-left.png'
-import backgroundRightImage from './assets/background-right.png'
 import './App.css'
 
 function AppContent() {
@@ -16,13 +14,7 @@ function AppContent() {
   
   return (
     <div 
-      className="app-wrapper"
-      style={!isHomePage ? {
-        backgroundImage: `url(${backgroundLeftImage}), url(${backgroundRightImage})`,
-        backgroundPosition: 'left center, right center',
-        backgroundRepeat: 'no-repeat, no-repeat',
-        backgroundSize: 'auto 100%, auto 100%',
-      } as React.CSSProperties : undefined}
+      className={`app-wrapper ${!isHomePage ? 'with-background' : ''}`}
     >
       <Routes>
         <Route path="/login" element={<Login />} />

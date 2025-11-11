@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import Header from '../components/Header'
 import { ActivityRecord, RiskLevel } from '../types'
@@ -34,6 +36,16 @@ const activityRecords: ActivityRecord[] = [
 ]
 
 function ActivityLog() {
+  const navigate = useNavigate()
+
+  // 로그인 체크
+  useEffect(() => {
+    const user = localStorage.getItem('user')
+    if (!user) {
+      navigate('/login', { replace: true, state: { from: '/activity-log' } })
+    }
+  }, [navigate])
+
   const getRiskLevelClass = (riskLevel: RiskLevel) => {
     return RISK_LEVEL_CLASSES[riskLevel] || ''
   }

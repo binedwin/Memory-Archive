@@ -24,7 +24,7 @@ function Signup() {
     }))
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     
     // 비밀번호 확인 검증
@@ -33,10 +33,43 @@ function Signup() {
       return
     }
     
-    // 회원가입 로직은 추후 구현
-    // 임시로 로그인 페이지로 이동
-    alert('회원가입이 완료되었습니다.')
-    navigate('/login')
+    // 회원가입 API 호출
+    try {
+      // 성별 값 변환 (영문 -> 한글)
+      const genderMap: { [key: string]: string } = {
+        'male': '남성',
+        'female': '여성',
+        'other': '기타'
+      }
+      
+      const response = await fetch('http://localhost:5000/api/auth/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          user_id: formData.userId,
+          password: formData.password,
+          name: formData.name,
+          gender: genderMap[formData.gender] || formData.gender,
+          birth_date: formData.birthDate,
+          hometown: formData.hometown || null,
+          summary: null
+        })
+      })
+      
+      if (response.ok) {
+        const data = await response.json()
+        alert('회원가입이 완료되었습니다.')
+        navigate('/login')
+      } else {
+        const error = await response.json()
+        alert(`회원가입 실패: ${error.detail || '알 수 없는 오류가 발생했습니다.'}`)
+      }
+    } catch (error) {
+      console.error('회원가입 오류:', error)
+      alert('서버와의 연결에 실패했습니다. 잠시 후 다시 시도해주세요.')
+    }
   }
 
   return (
