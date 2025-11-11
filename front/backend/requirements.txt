@@ -4,4 +4,3 @@ python-multipart==0.0.6
 gtts==2.5.1
 SpeechRecognition==3.10.0
 pydub==0.25.1
-
