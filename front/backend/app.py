@@ -1,11 +1,12 @@
 """
-치매 예방 서비스 - Flask 백엔드 API 서버
+치매 예방 서비스 - FastAPI 백엔드 API 서버
 CORS를 활성화하여 React 프론트엔드와 통신할 수 있도록 설정
 """
 
-from flask import Flask, request, jsonify, send_file
-from flask_cors import CORS
-import io
+from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi.responses import Response
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 import os
 import tempfile
 
@@ -23,73 +24,122 @@ except ImportError:
     def speech_to_text(audio_file_path):
         raise NotImplementedError("STT 서비스가 구현되지 않았습니다. stt_service.py 파일을 확인하세요.")
 
-app = Flask(__name__)
-CORS(app)  # React 프론트엔드에서 접근 가능하도록 CORS 활성화 
+# FastAPI 앱 생성
+app = FastAPI(
+    title="치매 예방 서비스 API",
+    description="음성 인식(STT) 및 텍스트 음성 변환(TTS)을 제공하는 백엔드 API",
+    version="1.0.0"
+)
 
-@app.route('/api/health', methods=['GET'])
-def health_check():
+# CORS 설정 - React 프론트엔드에서 접근 가능하도록
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # 프로덕션에서는 특정 도메인으로 제한 권장
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Pydantic 모델 정의
+class TTSRequest(BaseModel):
+    text: str
+
+class HealthResponse(BaseModel):
+    status: str
+    message: str
+
+class STTResponse(BaseModel):
+    text: str
+
+class ErrorResponse(BaseModel):
+    error: str
+
+
+@app.get("/api/health", response_model=HealthResponse)
+async def health_check():
     """서버 상태 확인"""
-    return jsonify({"status": "ok", "message": "백엔드 서버가 정상적으로 실행 중입니다."})
+    return {
+        "status": "ok", 
+        "message": "백엔드 서버가 정상적으로 실행 중입니다."
+    }
 
-@app.route('/api/tts', methods=['POST'])
-def tts_endpoint():
-    """텍스트를 음성으로 변환하는 API"""
+
+@app.post("/api/tts", responses={
+    200: {"content": {"audio/mpeg": {}}, "description": "음성 파일"},
+    400: {"model": ErrorResponse},
+    500: {"model": ErrorResponse},
+    501: {"model": ErrorResponse}
+})
+async def tts_endpoint(request: TTSRequest):
+    """텍스트를 음성으로 변환하는 API
+    
+    Args:
+        request: TTSRequest 객체 (text 필드 포함)
+        
+    Returns:
+        Response: MP3 형식의 음성 데이터
+    """
     try:
-        data = request.get_json()
+        if not request.text or not request.text.strip():
+            raise HTTPException(status_code=400, detail="텍스트가 비어있습니다.")
         
-        if not data or 'text' not in data:
-            return jsonify({"error": "텍스트가 제공되지 않았습니다."}), 400
+        audio_data = text_to_speech(request.text)
         
-        text = data['text']
-        
-        if not text or not text.strip():
-            return jsonify({"error": "텍스트가 비어있습니다."}), 400
-        
-        audio_data = text_to_speech(text)
-        
-        return send_file(
-            io.BytesIO(audio_data),
-            mimetype='audio/mpeg',
-            as_attachment=False
+        return Response(
+            content=audio_data,
+            media_type="audio/mpeg",
+            headers={
+                "Content-Disposition": "inline"
+            }
         )
         
     except NotImplementedError as e:
-        return jsonify({"error": str(e)}), 501
+        raise HTTPException(status_code=501, detail=str(e))
+    except HTTPException:
+        raise
     except Exception as e:
-        return jsonify({"error": f"오류가 발생했습니다: {str(e)}"}), 500
+        raise HTTPException(status_code=500, detail=f"오류가 발생했습니다: {str(e)}")
 
 
-@app.route('/api/stt', methods=['POST'])
-def stt_endpoint():
-    """음성을 텍스트로 변환하는 API"""
+@app.post("/api/stt", response_model=STTResponse, responses={
+    400: {"model": ErrorResponse},
+    500: {"model": ErrorResponse},
+    501: {"model": ErrorResponse}
+})
+async def stt_endpoint(audio: UploadFile = File(...)):
+    """음성을 텍스트로 변환하는 API
+    
+    Args:
+        audio: 업로드된 오디오 파일
+        
+    Returns:
+        STTResponse: 인식된 텍스트
+    """
     try:
-        if 'audio' not in request.files:
-            return jsonify({"error": "오디오 파일이 제공되지 않았습니다."}), 400
-        
-        audio_file = request.files['audio']
-        
-        if audio_file.filename == '':
-            return jsonify({"error": "파일이 선택되지 않았습니다."}), 400
+        if not audio.filename:
+            raise HTTPException(status_code=400, detail="파일이 선택되지 않았습니다.")
         
         # 임시 파일로 저장
-        import tempfile
         with tempfile.NamedTemporaryFile(delete=False, suffix='.webm') as temp_file:
             temp_path = temp_file.name
-            audio_file.save(temp_path)
+            content = await audio.read()
+            temp_file.write(content)
         
         try:
             # STT 변환
             text = speech_to_text(temp_path)
-            return jsonify({"text": text})
+            return {"text": text}
         finally:
             # 임시 파일 삭제
             if os.path.exists(temp_path):
                 os.remove(temp_path)
         
     except NotImplementedError as e:
-        return jsonify({"error": str(e)}), 501
+        raise HTTPException(status_code=501, detail=str(e))
+    except HTTPException:
+        raise
     except Exception as e:
-        return jsonify({"error": f"오류가 발생했습니다: {str(e)}"}), 500
+        raise HTTPException(status_code=500, detail=f"오류가 발생했습니다: {str(e)}")
 
 
 # TODO: 추가 API 엔드포인트 구현
@@ -100,15 +150,16 @@ def stt_endpoint():
 # 등
 
 if __name__ == '__main__':
+    import uvicorn
     print("=" * 50)
     print("치매 예방 서비스 백엔드 API 서버 시작...")
     print("=" * 50)
     print("Server: http://localhost:5000")
+    print("API 문서 (Swagger UI): http://localhost:5000/docs")
+    print("API 문서 (ReDoc): http://localhost:5000/redoc")
     print("API Endpoints:")
     print("  - GET  /api/health  : 서버 상태 확인")
     print("  - POST /api/tts     : 텍스트 음성 변환 (TTS)")
     print("  - POST /api/stt     : 음성 텍스트 변환 (STT)")
     print("=" * 50)
-    app.run(debug=True, host='0.0.0.0', port=5000)
-
-
+    uvicorn.run(app, host="0.0.0.0", port=5000)
