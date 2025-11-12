@@ -85,5 +85,12 @@ def run_full_analysis(image_path: str):
 
 
 if __name__ == "__main__":
-    image_path = "image.png"
+    import sys
+    
+    # 명령줄 인자로 이미지 경로 받기
+    if len(sys.argv) > 1:
+        image_path = sys.argv[1]
+    else:
+        image_path = "image.png"  # 기본값
+    
     run_full_analysis(image_path)

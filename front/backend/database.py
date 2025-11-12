@@ -61,6 +61,19 @@ async def get_db():
             await session.close()
 
 
+# 스케줄러용 세션 컨텍스트 매니저
+def get_async_session_context():
+    """
+    스케줄러나 백그라운드 작업용 세션 컨텍스트 매니저
+    
+    Usage:
+        async with get_async_session_context() as session:
+            # session 사용
+            pass
+    """
+    return AsyncSessionLocal()
+
+
 # 데이터베이스 연결 테스트 함수
 async def test_connection():
     """데이터베이스 연결 테스트"""

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
 import { SERVICE_NAME } from '../constants'
+import { getApiEndpoint } from '../api'
 import './Signup.css'
 
 function Signup() {
@@ -27,11 +28,51 @@ function Signup() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     
+    // 디버깅: 현재 폼 데이터 확인
+    console.log('현재 폼 데이터:', formData)
+    
+    // ===== 검증 추가 =====
+    // 아이디 길이 검증
+    if (formData.userId.length > 20) {
+      alert('아이디는 20자 이하로 입력해주세요.')
+      return
+    }
+    
+    // 비밀번호 길이 검증
+    if (formData.password.length < 4 || formData.password.length > 20) {
+      alert('비밀번호는 4자 이상 20자 이하로 입력해주세요.')
+      return
+    }
+    
     // 비밀번호 확인 검증
     if (formData.password !== formData.passwordConfirm) {
       alert('비밀번호가 일치하지 않습니다.')
       return
     }
+    
+    // 이름 검증
+    if (!formData.name || formData.name.trim().length === 0) {
+      alert('이름을 입력해주세요.')
+      return
+    }
+    
+    if (formData.name.length > 20) {
+      alert('이름은 20자 이하로 입력해주세요.')
+      return
+    }
+    
+    // 성별 선택 검증
+    if (!formData.gender) {
+      alert('성별을 선택해주세요.')
+      return
+    }
+    
+    // 생년월일 검증
+    if (!formData.birthDate) {
+      alert('생년월일을 입력해주세요.')
+      return
+    }
+    // ===== 검증 끝 =====
     
     // 회원가입 API 호출
     try {
@@ -42,20 +83,26 @@ function Signup() {
         'other': '기타'
       }
       
-      const response = await fetch('http://localhost:5000/api/auth/register', {
+      // 전송할 데이터 준비
+      const requestData = {
+        user_id: formData.userId.trim(),
+        password: formData.password,
+        name: formData.name.trim(),
+        gender: genderMap[formData.gender] || formData.gender,
+        birth_date: formData.birthDate,
+        hometown: formData.hometown?.trim() || null,
+        summary: null
+      }
+      
+      // 디버깅: 전송할 데이터 확인
+      console.log('전송할 데이터:', requestData)
+      
+      const response = await fetch(getApiEndpoint('/api/auth/register'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          user_id: formData.userId,
-          password: formData.password,
-          name: formData.name,
-          gender: genderMap[formData.gender] || formData.gender,
-          birth_date: formData.birthDate,
-          hometown: formData.hometown || null,
-          summary: null
-        })
+        body: JSON.stringify(requestData)
       })
       
       if (response.ok) {
@@ -64,11 +111,31 @@ function Signup() {
         navigate('/login')
       } else {
         const error = await response.json()
-        alert(`회원가입 실패: ${error.detail || '알 수 없는 오류가 발생했습니다.'}`)
+        
+        // 422 에러인 경우 상세 정보 표시
+        if (response.status === 422 && error.detail) {
+          if (Array.isArray(error.detail)) {
+            const messages = error.detail.map((err: any) => 
+              `${err.loc[1]}: ${err.msg}`
+            ).join('\n')
+            alert(`입력 값 오류:\n${messages}`)
+          } else {
+            alert(`회원가입 실패: ${error.detail}`)
+          }
+        } else {
+          alert(`회원가입 실패: ${error.detail || '알 수 없는 오류가 발생했습니다.'}`)
+        }
       }
     } catch (error) {
-      console.error('회원가입 오류:', error)
-      alert('서버와의 연결에 실패했습니다. 잠시 후 다시 시도해주세요.')
+      console.error('회원가입 오류 상세:', error)
+      console.error('에러 타입:', error instanceof TypeError ? 'TypeError' : typeof error)
+      
+      // 네트워크 에러인지 확인
+      if (error instanceof TypeError) {
+        alert('서버에 연결할 수 없습니다. 백엔드 서버가 실행 중인지 확인해주세요.')
+      } else {
+        alert('서버와의 연결에 실패했습니다. 잠시 후 다시 시도해주세요.')
+      }
     }
   }
 
@@ -97,7 +164,8 @@ function Signup() {
                   className="form-input"
                   value={formData.userId}
                   onChange={handleChange}
-                  placeholder="아이디를 입력하세요"
+                  placeholder="아이디를 입력하세요 (최대 20자)"
+                  maxLength={20}
                   required
                 />
               </div>
@@ -111,7 +179,9 @@ function Signup() {
                   className="form-input"
                   value={formData.password}
                   onChange={handleChange}
-                  placeholder="비밀번호를 입력하세요"
+                  placeholder="비밀번호를 입력하세요 (4~20자)"
+                  minLength={4}
+                  maxLength={20}
                   required
                 />
               </div>
@@ -144,7 +214,8 @@ function Signup() {
                   className="form-input"
                   value={formData.name}
                   onChange={handleChange}
-                  placeholder="이름을 입력하세요"
+                  placeholder="이름을 입력하세요 (최대 20자)"
+                  maxLength={20}
                   required
                 />
               </div>
@@ -189,6 +260,7 @@ function Signup() {
                   value={formData.hometown}
                   onChange={handleChange}
                   placeholder="고향을 입력하세요 (선택사항)"
+                  maxLength={100}
                 />
               </div>
             </div>
@@ -211,5 +283,3 @@ function Signup() {
 }
 
 export default Signup
-
-

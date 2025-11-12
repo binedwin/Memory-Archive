@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import Logo from '../components/Logo'
 import { SERVICE_NAME } from '../constants'
+import { getApiEndpoint } from '../api'
 import './Login.css'
 
 function Login() {
@@ -34,8 +35,8 @@ function Login() {
     
     // 로그인 API 호출
     try {
-      const response = await fetch('http://localhost:5000/api/auth/login', {
-        method: 'POST',
+      const response = await fetch(getApiEndpoint('/api/auth/login'), {        method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
         },

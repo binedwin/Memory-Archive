@@ -12,22 +12,8 @@ interface ChatMessage {
   isAI: boolean
 }
 
-const dummyMessages: ChatMessage[] = [
-  { id: 1, text: '안녕하세요! 오늘 기분이 어떠신가요?', isAI: true },
-  { id: 2, text: '네, 오늘도 좋은 하루예요.', isAI: false },
-  { id: 3, text: '이 사진을 보니 좋은 추억이 떠오르시나요?', isAI: true },
-  { id: 4, text: '아, 이 사진... 아주 오래전에 찍은 사진이네요. 그때가 정말 좋았었어요.', isAI: false },
-  { id: 5, text: '이 장소에 대해 더 자세히 말씀해 주실 수 있나요?', isAI: true },
-  { id: 6, text: '우리 고향 근처 공원이에요. 어릴 때 친구들과 자주 놀던 곳이죠.', isAI: false },
-  { id: 7, text: '그때 함께 있던 분들에 대해 기억나시나요?', isAI: true },
-  { id: 8, text: '네, 초등학교 친구들이에요. 지금은 연락이 잘 안 되지만 그때 정말 즐거웠어요.', isAI: false },
-  { id: 9, text: '어떤 날씨였는지 기억하시나요?', isAI: true },
-  { id: 10, text: '봄날이었어요. 따뜻하고 햇살이 좋았던 날이었죠.', isAI: false },
-  { id: 11, text: '이 사진을 찍을 때 어떤 기분이셨나요?', isAI: true },
-  { id: 12, text: '정말 행복했어요. 친구들과 웃고 떠들며 놀던 기억이 생생해요.', isAI: false },
-  { id: 13, text: '이 장소에서 했던 활동들을 떠올려 보시면 어떨까요?', isAI: true },
-  { id: 14, text: '공기놀이, 고무줄놀이, 그리고 숨바꼭질을 했었어요. 시간 가는 줄 몰랐죠.', isAI: false },
-]
+// 더미 데이터는 데이터베이스에서 불러오므로 더 이상 사용하지 않음
+// const dummyMessages: ChatMessage[] = []
 
 function Home() {
   const navigate = useNavigate()
@@ -39,16 +25,74 @@ function Home() {
   
   const [uploadedImages, setUploadedImages] = useState<ImageData[]>([])
   const [mainImageUrl, setMainImageUrl] = useState<string | null>(null)
-  const [messages] = useState<ChatMessage[]>(dummyMessages)
+  const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isRecording, setIsRecording] = useState(false)
   const [messageInput, setMessageInput] = useState('')
 
-  // 로그인 체크
+  // 로그인 체크, 채팅 기록 및 생성된 이미지 불러오기
   useEffect(() => {
     const user = localStorage.getItem('user')
     if (!user) {
       navigate('/login', { replace: true, state: { from: '/' } })
+      return
     }
+    
+    const userData = JSON.parse(user)
+    
+    // 채팅 기록 불러오기
+    const loadChatHistory = async () => {
+      try {
+        const response = await fetch(getApiEndpoint(`/api/chat/history/${userData.user_id}`))
+        
+        if (response.ok) {
+          const chatHistory = await response.json()
+          // 데이터베이스에서 불러온 채팅 기록을 화면에 표시
+          const loadedMessages = chatHistory.map((chat: any) => ({
+            id: chat.chat_id,
+            text: chat.chat_content,
+            isAI: chat.speaker_role === 1
+          }))
+          setMessages(loadedMessages)
+        }
+      } catch (error) {
+        console.error('채팅 기록 불러오기 오류:', error)
+      }
+    }
+    
+    // 생성된 이미지 불러오기
+    const loadGeneratedImages = async () => {
+      try {
+        const response = await fetch(getApiEndpoint(`/api/generated-images/list/${userData.user_id}?limit=10`))
+        
+        if (response.ok) {
+          const result = await response.json()
+          
+          if (result.success && result.images && result.images.length > 0) {
+            console.log(`생성된 이미지 ${result.count}개 로드됨`)
+            
+            // 생성된 이미지를 ImageData 형식으로 변환
+            const generatedImages: ImageData[] = result.images.map((img: any) => ({
+              url: getApiEndpoint(`/api/generated-images/${img.filename}`),
+              file: null, // 생성된 이미지는 파일 객체가 없음
+              isGenerated: true // 생성된 이미지 표시
+            }))
+            
+            // 기존 업로드 이미지에 추가
+            setUploadedImages(prevImages => [...generatedImages, ...prevImages])
+            
+            // 첫 이미지를 메인 이미지로 설정
+            if (generatedImages.length > 0 && !mainImageUrl) {
+              setMainImageUrl(generatedImages[0].url)
+            }
+          }
+        }
+      } catch (error) {
+        console.error('생성된 이미지 불러오기 오류:', error)
+      }
+    }
+    
+    loadChatHistory()
+    loadGeneratedImages()
   }, [navigate])
 
   // 채팅창이 업데이트될 때마다 맨 아래로 스크롤
@@ -161,6 +205,101 @@ function Home() {
     }
   }
 
+  // 메시지 전송 함수
+  const handleSendMessage = async () => {
+    if (!messageInput.trim()) {
+      alert('메시지를 입력해주세요.')
+      return
+    }
+    
+    try {
+      // localStorage에서 사용자 정보 가져오기
+      const userStr = localStorage.getItem('user')
+      if (!userStr) {
+        alert('로그인이 필요합니다.')
+        navigate('/login')
+        return
+      }
+      
+      const user = JSON.parse(userStr)
+      
+      // 백엔드 API로 메시지 저장
+      const response = await fetch(getApiEndpoint('/api/chat/save'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          user_id: user.user_id,
+          speaker_role: 0,  // 사용자 메시지
+          chat_content: messageInput.trim()
+        })
+      })
+      
+      if (response.ok) {
+        const savedChat = await response.json()
+        console.log('메시지 저장 성공:', savedChat)
+        
+        // 사용자 메시지를 화면에 추가
+        setMessages(prev => [...prev, {
+          id: savedChat.chat_id,
+          text: savedChat.chat_content,
+          isAI: false
+        }])
+        
+        // 입력창 초기화
+        setMessageInput('')
+        
+        // 데이터베이스 커밋 완료를 위한 짧은 지연
+        await new Promise(resolve => setTimeout(resolve, 100))
+        
+        // Perplexity AI 응답 생성 및 저장
+        try {
+          console.log('AI 응답 요청 시작:', user.user_id)
+          const aiResponse = await fetch(getApiEndpoint(`/api/chat/generate-ai-response/${user.user_id}`), {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            }
+          })
+          
+          if (aiResponse.ok) {
+            const aiChat = await aiResponse.json()
+            console.log('AI 응답 생성 성공:', aiChat)
+            
+            // AI 메시지를 화면에 추가
+            setMessages(prev => [...prev, {
+              id: aiChat.chat_id,
+              text: aiChat.chat_content,
+              isAI: true
+            }])
+          } else {
+            const aiError = await aiResponse.json()
+            console.error('AI 응답 생성 실패:', aiError)
+            // AI 응답 실패 시 사용자에게 알리지 않고 로그만 남김
+          }
+        } catch (aiError) {
+          console.error('AI 응답 생성 오류:', aiError)
+        }
+      } else {
+        const error = await response.json()
+        console.error('메시지 저장 실패:', error)
+        alert(`메시지 저장 실패: ${error.detail}`)
+      }
+    } catch (error) {
+      console.error('메시지 전송 오류:', error)
+      alert('메시지 전송에 실패했습니다.')
+    }
+  }
+
+  // Enter 키로도 전송 가능하게
+  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      handleSendMessage()
+    }
+  }
+
   // 음성 버튼 클릭 핸들러
   const handleVoiceButtonClick = () => {
     if (isRecording) {
@@ -174,16 +313,57 @@ function Home() {
     fileInputRef.current?.click()
   }
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files
     if (files && files.length > 0) {
       const newImages: ImageData[] = []
-      Array.from(files).forEach(file => {
+      
+      // 각 파일 처리
+      for (const file of Array.from(files)) {
+        const imageUrl = URL.createObjectURL(file)
         newImages.push({
-          url: URL.createObjectURL(file),
+          url: imageUrl,
           file: file,
         })
-      })
+        
+        // 백엔드로 이미지 업로드 및 Vision AI 분석
+        try {
+          console.log(`이미지 업로드 중: ${file.name}`)
+          
+          const formData = new FormData()
+          formData.append('image', file)
+          
+          const response = await fetch(getApiEndpoint('/api/vision/analyze'), {
+            method: 'POST',
+            body: formData
+          })
+          
+          if (response.ok) {
+            const result = await response.json()
+            console.log('Vision AI 분석 결과:', result)
+            
+            // 분석 결과를 사용자에게 표시 (선택적)
+            if (result.success && result.result) {
+              const analysis = result.result.vision_analysis
+              console.log('✅ 분석 완료:')
+              console.log('- 객체:', analysis.raw_objects)
+              console.log('- 시대/스타일:', analysis.era_style)
+              console.log('- 감성:', analysis.emotion_vibe)
+              console.log('- 캡션:', analysis.descriptive_caption)
+              
+              // TODO: 분석 결과를 UI에 표시하거나 채팅에 활용
+              alert(`이미지 분석 완료!\n\n캡션: ${analysis.descriptive_caption}`)
+            }
+          } else {
+            const error = await response.json()
+            console.error('이미지 분석 실패:', error)
+            alert(`이미지 분석 실패: ${error.detail || '알 수 없는 오류'}`)
+          }
+        } catch (error) {
+          console.error('이미지 업로드 오류:', error)
+          alert('이미지 업로드에 실패했습니다. 네트워크 연결을 확인해주세요.')
+        }
+      }
 
       setUploadedImages(prevImages => [...prevImages, ...newImages])
       
@@ -286,9 +466,9 @@ function Home() {
           <div className="chat-content" ref={chatContentRef}>
             {messages.length === 0 ? (
               <div className="chat-placeholder">
-                대화내용
+                아직 대화가 없습니다.
                 <br />
-                (스크롤 시에 채팅창만 스크롤 되게)
+                메시지를 입력해주세요.
               </div>
             ) : (
               <div className="chat-messages">
@@ -319,6 +499,7 @@ function Home() {
               placeholder="메시지를 입력하세요..."
               value={messageInput}
               onChange={(e) => setMessageInput(e.target.value)}
+              onKeyPress={handleKeyPress}
             />
             <button 
               className={`voice-button ${isRecording ? 'recording' : ''}`}
@@ -327,7 +508,12 @@ function Home() {
             >
               {isRecording ? '⏹️' : '🎤'}
             </button>
-            <button className="send-button">보내기</button>
+            <button 
+              className="send-button"
+              onClick={handleSendMessage}
+            >
+              보내기
+            </button>
           </div>
         </div>
       </main>

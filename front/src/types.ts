@@ -2,7 +2,8 @@
 
 export interface ImageData {
   url: string
-  file: File
+  file: File | null
+  isGenerated?: boolean  // Gemini로 생성된 이미지인지 표시
 }
 
 export interface ActivityRecord {
