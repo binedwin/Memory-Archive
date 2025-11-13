@@ -267,6 +267,83 @@
   transform: scale(1.05);
 }
 
+.generate-ai-image-button {
+  width: 50px;
+  height: 80px;
+  background: linear-gradient(135deg, #8B7355 0%, #A0907A 100%);
+  border: none;
+  border-radius: 12px;
+  font-size: 24px;
+  color: white;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(139, 115, 85, 0.3);
+  margin-left: 10px;
+}
+
+.generate-ai-image-button:hover:not(:disabled) {
+  transform: scale(1.08);
+  box-shadow: 0 4px 12px rgba(139, 115, 85, 0.5);
+}
+
+.generate-ai-image-button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.generate-ai-image-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.generate-summary-button {
+  position: absolute;
+  bottom: 100px;
+  right: 20px;
+  width: 56px;
+  height: 56px;
+  background: linear-gradient(135deg, #6B8E23 0%, #8FBC8F 100%);
+  border: none;
+  border-radius: 50%;
+  font-size: 24px;
+  color: white;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(107, 142, 35, 0.4);
+  z-index: 100;
+}
+
+.generate-summary-button:hover:not(:disabled) {
+  transform: scale(1.1);
+  box-shadow: 0 6px 16px rgba(107, 142, 35, 0.6);
+}
+
+.generate-summary-button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.generate-summary-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: linear-gradient(135deg, #999 0%, #BBB 100%);
+}
+
 
 /* 오른쪽 패널 - 채팅 */
 .right-panel {
@@ -278,6 +355,7 @@
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
   overflow: hidden;
   height: 100%;
+  position: relative;
 }
 
 .chat-content {
@@ -565,6 +643,22 @@
     font-size: 40px;
     border: 2px solid #CC0000;
     z-index: auto;
+  }
+  
+  .generate-ai-image-button {
+    width: 45px;
+    height: 70px;
+    font-size: 20px;
+    border-radius: 8px;
+    margin-left: 8px;
+  }
+  
+  .generate-summary-button {
+    width: 48px;
+    height: 48px;
+    bottom: 85px;
+    right: 15px;
+    font-size: 20px;
   }
   
   /* 채팅 영역 모바일 스타일 */

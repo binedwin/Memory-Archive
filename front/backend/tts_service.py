@@ -1,39 +1,60 @@
-"""
-TTS 서비스 모듈
+# tts_service.py (Google Cloud TTS 버전)
 
-텍스트를 음성으로 변환하는 서비스
-gTTS(Google Text-to-Speech)를 사용하여 한국어 음성을 생성합니다.
-"""
+from google.cloud import texttospeech
+import logging
 
-from gtts import gTTS
-from io import BytesIO
+logger = logging.getLogger(__name__)
+
+# 클라이언트를 지연 초기화 (lazy initialization)
+# 환경 변수가 설정되지 않아도 import는 성공하도록 함
+_client = None
+
+def get_client():
+    """클라이언트를 지연 초기화하는 함수"""
+    global _client
+    if _client is None:
+        _client = texttospeech.TextToSpeechClient()
+    return _client
 
 def text_to_speech(text: str) -> bytes:
     """
-    텍스트를 음성으로 변환하는 함수
+    텍스트를 Google Cloud TTS를 사용하여 음성으로 변환하는 함수
     
     Args:
         text (str): 읽을 텍스트
         
     Returns:
         bytes: 오디오 파일 데이터 (MP3 형식)
-    
-    Raises:
-        Exception: TTS 생성 중 오류가 발생할 경우
     """
     try:
-        # 1. gTTS 객체 생성: 한국어('ko')로 설정
-        tts = gTTS(text=text, lang='ko')
+        # 1. 입력 텍스트 설정
+        synthesis_input = texttospeech.SynthesisInput(text=text)
+
+        # 2. 목소리 설정: 한국어 여성 목소리 선택
+        # 'ko-KR-Wavenet-A' 또는 'ko-KR-Wavenet-B'는 여성, 'C' 또는 'D'는 남성입니다.
+        # Wavenet 목소리는 더 자연스럽고 고품질입니다.
+        voice = texttospeech.VoiceSelectionParams(
+            language_code="ko-KR",
+            name="ko-KR-Wavenet-A",  # 👈 여성 목소리 (Wavenet A)
+            ssml_gender=texttospeech.SsmlVoiceGender.FEMALE
+        )
+
+        # 3. 오디오 인코딩 설정
+        audio_config = texttospeech.AudioConfig(
+            audio_encoding=texttospeech.AudioEncoding.MP3
+        )
+
+        # 4. 클라이언트 가져오기 (지연 초기화)
+        client = get_client()
         
-        # 2. 음성 데이터를 메모리에 저장할 버퍼 생성 (파일로 저장하지 않고 바로 전달하기 위해)
-        mp3_fp = BytesIO()
-        tts.write_to_fp(mp3_fp)
-        mp3_fp.seek(0)  # 버퍼의 시작점으로 포인터를 이동
-        
-        # 3. 음성 데이터를 bytes로 반환
-        return mp3_fp.read()
+        # 5. API 호출 및 응답
+        response = client.synthesize_speech(
+            input=synthesis_input, voice=voice, audio_config=audio_config
+        )
+
+        # 6. 오디오 콘텐츠 (바이트 데이터) 반환
+        return response.audio_content
         
     except Exception as e:
-        # TTS 생성 중 오류가 발생할 경우 (예: 인터넷 연결 문제)
-        raise Exception(f"TTS 생성 중 오류 발생: {e}")
-
+        # API 키, 인증, 인터넷 연결 문제 등
+        raise Exception(f"Google Cloud TTS 생성 중 오류 발생: {e}")

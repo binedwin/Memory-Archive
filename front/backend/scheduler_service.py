@@ -81,17 +81,9 @@ async def process_user_chats(db: AsyncSession, user: Account):
         logger.info(f"  - 채팅이 없어 건너뜁니다.")
         return
     
-    # 2. 채팅 내용 요약 생성
-    summary_text = await generate_chat_summary(all_chats, user)
+    # Summary 생성은 수동 버튼으로 이동됨
     
-    if summary_text and not summary_text.startswith("Error"):
-        # 3. summary 업데이트
-        user.summary = summary_text
-        logger.info(f"  - 요약 생성 완료: {summary_text[:50]}...")
-    else:
-        logger.warning(f"  - 요약 생성 실패: {summary_text}")
-    
-    # 4. 최근 20개만 남기고 오래된 채팅 삭제
+    # 2. 최근 20개만 남기고 오래된 채팅 삭제
     if chat_count > 20:
         # 최근 20개를 제외한 나머지 (오래된 순서)
         chats_to_keep = all_chats[:20]  # 이미 desc 정렬되어 있으므로 최근 20개
@@ -111,7 +103,7 @@ async def process_user_chats(db: AsyncSession, user: Account):
     else:
         logger.info(f"  - 채팅이 20개 이하이므로 삭제하지 않습니다.")
     
-    # 5. 변경사항 커밋
+    # 3. 변경사항 커밋
     await db.commit()
     logger.info(f"  ✅ 사용자 {user_id} 처리 완료")
 
@@ -188,75 +180,13 @@ async def generate_chat_summary(chats: List[Chat], user: Account) -> str:
         return f"Error: {str(e)}"
 
 
-async def generate_images_for_all_users():
-    """
-    모든 사용자에 대해 Gemini 이미지 생성
-    매일 오전 12시에 실행됨
-    """
-    logger.info("="*60)
-    logger.info("🎨 Gemini 이미지 생성 작업 시작")
-    logger.info(f"실행 시간: {datetime.now()}")
-    logger.info("="*60)
-    
-    try:
-        # gemini_image_service import (지연 import)
-        try:
-            from gemini_image_service import generate_image_for_user
-            from vision_service import get_latest_vision_analyses
-        except ImportError as e:
-            logger.error(f"❌ 서비스 import 실패: {e}")
-            return
-        
-        async with get_async_session_context() as db:
-            # 모든 사용자 조회
-            result = await db.execute(select(Account))
-            users = result.scalars().all()
-            
-            logger.info(f"총 {len(users)}명의 사용자 이미지 생성 시작")
-            
-            for user in users:
-                try:
-                    logger.info(f"\n처리 중: 사용자 {user.user_id} ({user.name})")
-                    
-                    # 사용자 정보 구성
-                    user_info = {
-                        "user_id": user.user_id,
-                        "name": user.name,
-                        "gender": user.gender,
-                        "birth_date": str(user.birth_date),
-                        "hometown": user.hometown or "알 수 없음",
-                        "summary": user.summary or ""
-                    }
-                    
-                    # Vision 분석 결과 가져오기 (있으면)
-                    vision_analyses = get_latest_vision_analyses(limit=3)
-                    
-                    # 이미지 생성 (비동기 함수이므로 asyncio.to_thread 사용)
-                    import asyncio
-                    image_path = await asyncio.to_thread(
-                        generate_image_for_user,
-                        user_info,
-                        vision_analyses
-                    )
-                    
-                    logger.info(f"  ✅ 이미지 생성 완료: {image_path}")
-                    
-                except Exception as e:
-                    logger.error(f"  ❌ 사용자 {user.user_id} 이미지 생성 실패: {e}", exc_info=True)
-                    continue
-            
-            logger.info("="*60)
-            logger.info("✅ 모든 사용자 이미지 생성 완료")
-            logger.info("="*60)
-            
-    except Exception as e:
-        logger.error(f"❌ 이미지 생성 작업 중 오류: {e}", exc_info=True)
+# 이미지 생성 기능은 수동 버튼으로 이동 (스케줄러에서 제거됨)
 
 
 def start_scheduler():
     """
     스케줄러를 시작하는 함수
-    매일 오전 12시(00:00)에 채팅 정리 작업 및 이미지 생성 실행
+    매일 오전 12시(00:00)에 채팅 정리 작업 실행
     """
     # 매일 오전 12시에 채팅 정리 실행
     scheduler.add_job(
@@ -267,28 +197,14 @@ def start_scheduler():
         replace_existing=True
     )
     
-    # 매일 오전 12시에 이미지 생성 실행
-    scheduler.add_job(
-        generate_images_for_all_users,
-        CronTrigger(hour=0, minute=0),  # 매일 00:00
-        id='daily_image_generation',
-        name='Gemini 이미지 생성',
-        replace_existing=True
-    )
-    
     scheduler.start()
     logger.info("📅 스케줄러 시작")
     logger.info("   - 매일 오전 12시: 채팅 정리 작업 실행")
-    logger.info("   - 매일 오전 12시: Gemini 이미지 생성 실행")
     
     # 다음 실행 시간 출력
     chat_job = scheduler.get_job('daily_chat_cleanup')
     if chat_job:
         logger.info(f"   채팅 정리 다음 실행: {chat_job.next_run_time}")
-    
-    image_job = scheduler.get_job('daily_image_generation')
-    if image_job:
-        logger.info(f"   이미지 생성 다음 실행: {image_job.next_run_time}")
 
 
 def stop_scheduler():
@@ -307,13 +223,5 @@ async def run_cleanup_now():
     """
     logger.info("🧪 테스트: 채팅 정리 작업을 즉시 실행합니다.")
     await summarize_and_cleanup_chats()
-
-
-async def run_image_generation_now():
-    """
-    테스트를 위해 즉시 이미지 생성 작업을 실행하는 함수
-    """
-    logger.info("🧪 테스트: 이미지 생성 작업을 즉시 실행합니다.")
-    await generate_images_for_all_users()
 
 

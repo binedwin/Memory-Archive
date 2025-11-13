@@ -179,9 +179,11 @@ def get_latest_vision_analyses(limit: int = 5) -> List[Dict[str, Any]]:
                 # vision_analysis 부분만 추출
                 if 'vision_analysis' in result_data:
                     vision_analysis = result_data['vision_analysis']
-                    # 메타데이터도 일부 포함
+                    metadata = result_data.get('metadata', {})
+                    # 메타데이터도 상세히 포함 (vision/results 데이터 활용)
                     analyses.append({
-                        'image_name': result_data.get('metadata', {}).get('image_name', 'unknown'),
+                        'image_name': metadata.get('image_name', result_file.stem),
+                        'metadata': metadata,  # 전체 metadata 포함 (timestamp 등)
                         'analysis': vision_analysis
                     })
             except Exception as e:

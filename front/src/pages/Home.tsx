@@ -12,8 +12,12 @@ interface ChatMessage {
   isAI: boolean
 }
 
-// 더미 데이터는 데이터베이스에서 불러오므로 더 이상 사용하지 않음
-// const dummyMessages: ChatMessage[] = []
+interface ImageSlot {
+  slot_number: number
+  img_id?: number
+  img_url?: string
+  is_empty: boolean
+}
 
 function Home() {
   const navigate = useNavigate()
@@ -23,11 +27,20 @@ function Home() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const audioChunksRef = useRef<Blob[]>([])
   
-  const [uploadedImages, setUploadedImages] = useState<ImageData[]>([])
+  const [imageSlots, setImageSlots] = useState<ImageSlot[]>([
+    { slot_number: 1, is_empty: true },
+    { slot_number: 2, is_empty: true },
+    { slot_number: 3, is_empty: true },
+    { slot_number: 4, is_empty: true },
+    { slot_number: 5, is_empty: true },
+  ])
   const [mainImageUrl, setMainImageUrl] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isRecording, setIsRecording] = useState(false)
   const [messageInput, setMessageInput] = useState('')
+  const [uploadingSlot, setUploadingSlot] = useState<number | null>(null)
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false)
+  const [isGeneratingSummary, setIsGeneratingSummary] = useState(false)
 
   // 로그인 체크, 채팅 기록 및 생성된 이미지 불러오기
   useEffect(() => {
@@ -59,40 +72,55 @@ function Home() {
       }
     }
     
-    // 생성된 이미지 불러오기
-    const loadGeneratedImages = async () => {
+    // 사용자 이미지 불러오기 (슬롯 1-5)
+    const loadUserImages = async () => {
       try {
-        const response = await fetch(getApiEndpoint(`/api/generated-images/list/${userData.user_id}?limit=10`))
+        const response = await fetch(getApiEndpoint(`/api/images/${userData.user_id}`))
         
         if (response.ok) {
           const result = await response.json()
           
-          if (result.success && result.images && result.images.length > 0) {
-            console.log(`생성된 이미지 ${result.count}개 로드됨`)
+          if (result.success && result.images) {
+            console.log(`사용자 이미지 ${result.count}개 로드됨`)
             
-            // 생성된 이미지를 ImageData 형식으로 변환
-            const generatedImages: ImageData[] = result.images.map((img: any) => ({
-              url: getApiEndpoint(`/api/generated-images/${img.filename}`),
-              file: null, // 생성된 이미지는 파일 객체가 없음
-              isGenerated: true // 생성된 이미지 표시
-            }))
+            // 슬롯 상태 업데이트
+            const newSlots: ImageSlot[] = [1, 2, 3, 4, 5].map(slotNum => {
+              const image = result.images.find((img: any) => img.slot_number === slotNum)
+              
+              if (image) {
+                // API URL을 사용하여 이미지를 로드
+                const imageUrl = getApiEndpoint(image.api_url)
+                
+                return {
+                  slot_number: slotNum,
+                  img_id: image.img_id,
+                  img_url: imageUrl,  // API를 통해 접근 가능한 URL
+                  is_empty: false
+                }
+              } else {
+                return {
+                  slot_number: slotNum,
+                  is_empty: true
+                }
+              }
+            })
             
-            // 기존 업로드 이미지에 추가
-            setUploadedImages(prevImages => [...generatedImages, ...prevImages])
+            setImageSlots(newSlots)
             
-            // 첫 이미지를 메인 이미지로 설정
-            if (generatedImages.length > 0 && !mainImageUrl) {
-              setMainImageUrl(generatedImages[0].url)
+            // 첫 번째 이미지를 메인 이미지로 설정
+            const firstImage = newSlots.find(slot => !slot.is_empty)
+            if (firstImage && firstImage.img_url) {
+              setMainImageUrl(firstImage.img_url)
             }
           }
         }
       } catch (error) {
-        console.error('생성된 이미지 불러오기 오류:', error)
+        console.error('사용자 이미지 불러오기 오류:', error)
       }
     }
     
     loadChatHistory()
-    loadGeneratedImages()
+    loadUserImages()
   }, [navigate])
 
   // 채팅창이 업데이트될 때마다 맨 아래로 스크롤
@@ -310,98 +338,313 @@ function Home() {
   }
 
   const handleAddButtonClick = () => {
+    // 빈 슬롯이 있는지 확인
+    const emptySlots = imageSlots.filter(slot => slot.is_empty)
+    
+    if (emptySlots.length === 0) {
+      alert('최대 5개의 사진을 보유할 수 있습니다.')
+      return
+    }
+    
     fileInputRef.current?.click()
   }
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files
-    if (files && files.length > 0) {
-      const newImages: ImageData[] = []
-      
-      // 각 파일 처리
-      for (const file of Array.from(files)) {
-        const imageUrl = URL.createObjectURL(file)
-        newImages.push({
-          url: imageUrl,
-          file: file,
+    if (!files || files.length === 0) return
+    
+    // localStorage에서 사용자 정보 가져오기
+    const userStr = localStorage.getItem('user')
+    if (!userStr) {
+      alert('로그인이 필요합니다.')
+      navigate('/login')
+      return
+    }
+    
+    const user = JSON.parse(userStr)
+    
+    // 빈 슬롯 확인
+    const emptySlots = imageSlots.filter(slot => slot.is_empty)
+    
+    if (emptySlots.length === 0) {
+      alert('최대 5개의 사진을 보유할 수 있습니다.')
+      event.target.value = ''
+      return
+    }
+    
+    // 업로드할 파일 수 제한
+    const filesToUpload = Array.from(files).slice(0, emptySlots.length)
+    
+    // 각 파일 업로드
+    for (const file of filesToUpload) {
+      try {
+        console.log(`이미지 업로드 중: ${file.name}`)
+        
+        const formData = new FormData()
+        formData.append('image', file)
+        formData.append('user_id', user.user_id)
+        
+        const response = await fetch(getApiEndpoint('/api/images/upload'), {
+          method: 'POST',
+          body: formData
         })
         
-        // 백엔드로 이미지 업로드 및 Vision AI 분석
-        try {
-          console.log(`이미지 업로드 중: ${file.name}`)
+        if (response.ok) {
+          const result = await response.json()
+          console.log('✅ 이미지 업로드 완료:', result)
           
-          const formData = new FormData()
-          formData.append('image', file)
-          
-          const response = await fetch(getApiEndpoint('/api/vision/analyze'), {
-            method: 'POST',
-            body: formData
+          // 슬롯 상태 업데이트
+          setImageSlots(prevSlots => {
+            const newSlots = [...prevSlots]
+            const slotIndex = result.image.slot_number - 1
+            
+            // API URL을 사용하여 이미지 로드
+            const imageUrl = getApiEndpoint(result.image.api_url)
+            
+            newSlots[slotIndex] = {
+              slot_number: result.image.slot_number,
+              img_id: result.image.img_id,
+              img_url: imageUrl,  // API를 통해 접근 가능한 URL
+              is_empty: false
+            }
+            
+            return newSlots
           })
           
-          if (response.ok) {
-            const result = await response.json()
-            console.log('Vision AI 분석 결과:', result)
-            
-            // 분석 결과를 사용자에게 표시 (선택적)
-            if (result.success && result.result) {
-              const analysis = result.result.vision_analysis
-              console.log('✅ 분석 완료:')
-              console.log('- 객체:', analysis.raw_objects)
-              console.log('- 시대/스타일:', analysis.era_style)
-              console.log('- 감성:', analysis.emotion_vibe)
-              console.log('- 캡션:', analysis.descriptive_caption)
-              
-              // TODO: 분석 결과를 UI에 표시하거나 채팅에 활용
-              alert(`이미지 분석 완료!\n\n캡션: ${analysis.descriptive_caption}`)
-            }
-          } else {
-            const error = await response.json()
-            console.error('이미지 분석 실패:', error)
-            alert(`이미지 분석 실패: ${error.detail || '알 수 없는 오류'}`)
+          // 첫 이미지면 메인 이미지로 설정
+          const imageUrl = getApiEndpoint(result.image.api_url)
+          if (!mainImageUrl) {
+            setMainImageUrl(imageUrl)
           }
-        } catch (error) {
-          console.error('이미지 업로드 오류:', error)
-          alert('이미지 업로드에 실패했습니다. 네트워크 연결을 확인해주세요.')
+          
+          // Vision 분석 결과 표시
+          if (result.vision_analysis) {
+            const analysis = result.vision_analysis.vision_analysis
+            console.log('✅ Vision AI 분석 완료:')
+            console.log('- 캡션:', analysis.descriptive_caption)
+          }
+          
+        } else {
+          const error = await response.json()
+          console.error('이미지 업로드 실패:', error)
+          alert(error.detail || '이미지 업로드에 실패했습니다.')
         }
-      }
-
-      setUploadedImages(prevImages => [...prevImages, ...newImages])
-      
-      // 첫 이미지 업로드 시, mainImageUrl을 설정
-      if (!mainImageUrl && newImages.length > 0) {
-        setMainImageUrl(newImages[0].url)
+        
+      } catch (error) {
+        console.error('이미지 업로드 오류:', error)
+        alert('이미지 업로드에 실패했습니다. 네트워크 연결을 확인해주세요.')
       }
     }
+    
     // 같은 파일을 다시 선택할 수 있도록 초기화
-    if (event.target) {
-      event.target.value = ''
-    }
+    event.target.value = ''
   }
 
   const handleThumbnailClick = (imageUrl: string) => {
     setMainImageUrl(imageUrl)
   }
 
-  const handleDeleteImage = (event: React.MouseEvent, imageUrlToDelete: string) => {
+  const handleDeleteImage = async (event: React.MouseEvent, slot: ImageSlot) => {
     // 썸네일 클릭 이벤트가 발생하지 않도록 전파 중지
     event.stopPropagation()
     
-    // 이미지 삭제
-    const remainingImages = uploadedImages.filter(image => image.url !== imageUrlToDelete)
-    setUploadedImages(remainingImages)
+    if (slot.is_empty || !slot.img_id) return
     
-    // 삭제된 이미지의 메모리 해제
-    URL.revokeObjectURL(imageUrlToDelete)
+    // localStorage에서 사용자 정보 가져오기
+    const userStr = localStorage.getItem('user')
+    if (!userStr) {
+      alert('로그인이 필요합니다.')
+      return
+    }
     
-    // 삭제된 이미지가 현재 메인 이미지였다면
-    if (mainImageUrl === imageUrlToDelete) {
-      if (remainingImages.length > 0) {
-        // 남은 이미지 중 첫 번째를 메인 이미지로 설정
-        setMainImageUrl(remainingImages[0].url)
+    const user = JSON.parse(userStr)
+    
+    // 확인 메시지
+    if (!confirm(`슬롯 ${slot.slot_number}번 이미지를 삭제하시겠습니까?`)) {
+      return
+    }
+    
+    try {
+      console.log(`이미지 삭제 중: img_id=${slot.img_id}`)
+      
+      const response = await fetch(
+        getApiEndpoint(`/api/images/${slot.img_id}?user_id=${user.user_id}`),
+        {
+          method: 'DELETE'
+        }
+      )
+      
+      if (response.ok) {
+        const result = await response.json()
+        console.log('✅ 이미지 삭제 완료:', result)
+        
+        // 슬롯 상태 업데이트 (빈 슬롯으로)
+        setImageSlots(prevSlots => {
+          const newSlots = [...prevSlots]
+          const slotIndex = slot.slot_number - 1
+          
+          newSlots[slotIndex] = {
+            slot_number: slot.slot_number,
+            is_empty: true
+          }
+          
+          return newSlots
+        })
+        
+        // 삭제된 이미지가 현재 메인 이미지였다면
+        if (mainImageUrl === slot.img_url) {
+          // 남은 이미지 중 첫 번째를 메인 이미지로 설정
+          const remainingSlots = imageSlots.filter(s => !s.is_empty && s.slot_number !== slot.slot_number)
+          if (remainingSlots.length > 0 && remainingSlots[0].img_url) {
+            setMainImageUrl(remainingSlots[0].img_url)
+          } else {
+            setMainImageUrl(null)
+          }
+        }
+        
       } else {
-        // 남은 이미지가 없으면 null
-        setMainImageUrl(null)
+        const error = await response.json()
+        console.error('이미지 삭제 실패:', error)
+        alert(error.detail || '이미지 삭제에 실패했습니다.')
       }
+      
+    } catch (error) {
+      console.error('이미지 삭제 오류:', error)
+      alert('이미지 삭제에 실패했습니다. 네트워크 연결을 확인해주세요.')
+    }
+  }
+
+  const handleGenerateImage = async () => {
+    // localStorage에서 사용자 정보 가져오기
+    const userStr = localStorage.getItem('user')
+    if (!userStr) {
+      alert('로그인이 필요합니다.')
+      navigate('/login')
+      return
+    }
+    
+    const user = JSON.parse(userStr)
+    
+    // 빈 슬롯 확인
+    const emptySlots = imageSlots.filter(slot => slot.is_empty)
+    
+    if (emptySlots.length === 0) {
+      alert('최대 5개의 사진을 보유할 수 있습니다. 기존 이미지를 삭제한 후 다시 시도해주세요.')
+      return
+    }
+    
+    // 확인 메시지
+    if (!confirm('AI가 추억을 회상하는 이미지를 생성합니다. 시간이 약 1-2분 소요됩니다. 계속하시겠습니까?')) {
+      return
+    }
+    
+    setIsGeneratingImage(true)
+    
+    try {
+      console.log('🎨 AI 이미지 생성 시작...')
+      
+      const response = await fetch(
+        getApiEndpoint(`/api/generated-images/generate/${user.user_id}`),
+        {
+          method: 'POST'
+        }
+      )
+      
+      if (response.ok) {
+        const result = await response.json()
+        console.log('✅ AI 이미지 생성 완료:', result)
+        
+        // 슬롯 상태 업데이트
+        if (result.image && result.image.api_url) {
+          const imageUrl = getApiEndpoint(result.image.api_url)
+          
+          setImageSlots(prevSlots => {
+            const newSlots = [...prevSlots]
+            const slotIndex = result.image.slot_number - 1
+            
+            newSlots[slotIndex] = {
+              slot_number: result.image.slot_number,
+              img_id: result.image.img_id,
+              img_url: imageUrl,
+              is_empty: false
+            }
+            
+            return newSlots
+          })
+          
+          // 첫 이미지면 메인 이미지로 설정
+          if (!mainImageUrl) {
+            setMainImageUrl(imageUrl)
+          }
+          
+          alert('AI 이미지 생성이 완료되었습니다!')
+        }
+        
+      } else {
+        const error = await response.json()
+        console.error('AI 이미지 생성 실패:', error)
+        alert(error.detail || 'AI 이미지 생성에 실패했습니다.')
+      }
+      
+    } catch (error) {
+      console.error('AI 이미지 생성 오류:', error)
+      alert('AI 이미지 생성에 실패했습니다. 네트워크 연결을 확인해주세요.')
+    } finally {
+      setIsGeneratingImage(false)
+    }
+  }
+
+  const handleGenerateSummary = async () => {
+    // localStorage에서 사용자 정보 가져오기
+    const userStr = localStorage.getItem('user')
+    if (!userStr) {
+      alert('로그인이 필요합니다.')
+      navigate('/login')
+      return
+    }
+    
+    const user = JSON.parse(userStr)
+    
+    // 채팅 메시지가 있는지 확인
+    if (messages.length === 0) {
+      alert('채팅 내역이 없어 요약을 생성할 수 없습니다.')
+      return
+    }
+    
+    // 확인 메시지
+    if (!confirm('대화 내용을 바탕으로 요약을 생성합니다. 계속하시겠습니까?')) {
+      return
+    }
+    
+    setIsGeneratingSummary(true)
+    
+    try {
+      console.log('📝 Summary 생성 시작...')
+      
+      const response = await fetch(
+        getApiEndpoint(`/api/summary/generate/${user.user_id}`),
+        {
+          method: 'POST'
+        }
+      )
+      
+      if (response.ok) {
+        const result = await response.json()
+        console.log('✅ Summary 생성 완료:', result)
+        
+        alert(`요약이 성공적으로 생성되었습니다!\n\n${result.summary}`)
+        
+      } else {
+        const error = await response.json()
+        console.error('Summary 생성 실패:', error)
+        alert(error.detail || 'Summary 생성에 실패했습니다.')
+      }
+      
+    } catch (error) {
+      console.error('Summary 생성 오류:', error)
+      alert('Summary 생성에 실패했습니다. 네트워크 연결을 확인해주세요.')
+    } finally {
+      setIsGeneratingSummary(false)
     }
   }
 
@@ -425,27 +668,46 @@ function Home() {
               )}
             </div>
             
-            {/* 썸네일 미리보기 영역 */}
+            {/* 썸네일 미리보기 영역 - 5개 슬롯 */}
             <div className="thumbnail-section">
-              {uploadedImages.map((image, index) => (
-                <div key={index} className="thumbnail-container">
-                  <img
-                    src={image.url}
-                    alt={`Thumbnail ${index + 1}`}
-                    className={`thumbnail ${image.url === mainImageUrl ? 'active' : ''}`}
-                    onClick={() => handleThumbnailClick(image.url)}
-                  />
-                  <button
-                    className="delete-thumbnail-button"
-                    onClick={(e) => handleDeleteImage(e, image.url)}
-                    aria-label="이미지 삭제"
-                  >
-                    ×
-                  </button>
+              {imageSlots.map((slot) => (
+                <div key={slot.slot_number} className="thumbnail-container">
+                  {!slot.is_empty && slot.img_url ? (
+                    <>
+                      <img
+                        src={slot.img_url}
+                        alt={`슬롯 ${slot.slot_number}`}
+                        className={`thumbnail ${slot.img_url === mainImageUrl ? 'active' : ''}`}
+                        onClick={() => handleThumbnailClick(slot.img_url!)}
+                      />
+                      <button
+                        className="delete-thumbnail-button"
+                        onClick={(e) => handleDeleteImage(e, slot)}
+                        aria-label="이미지 삭제"
+                      >
+                        ×
+                      </button>
+                    </>
+                  ) : (
+                    <button 
+                      className="add-image-button" 
+                      onClick={handleAddButtonClick}
+                      title={`슬롯 ${slot.slot_number}`}
+                    >
+                      +
+                    </button>
+                  )}
                 </div>
               ))}
-              <button className="add-image-button" onClick={handleAddButtonClick}>
-                +
+              
+              {/* AI 이미지 생성 버튼 */}
+              <button 
+                className="generate-ai-image-button"
+                onClick={handleGenerateImage}
+                disabled={isGeneratingImage}
+                title="AI가 추억 이미지 생성"
+              >
+                {isGeneratingImage ? '⏳' : '🎨'}
               </button>
             </div>
           </div>
@@ -491,6 +753,16 @@ function Home() {
               </div>
             )}
           </div>
+          
+          {/* Summary 생성 버튼 (채팅 영역 오른쪽 하단 고정) */}
+          <button 
+            className="generate-summary-button"
+            onClick={handleGenerateSummary}
+            disabled={isGeneratingSummary || messages.length === 0}
+            title="대화 내용 요약 생성"
+          >
+            {isGeneratingSummary ? '⏳' : '📝'}
+          </button>
           <div className="chat-input-area">
             <input 
               ref={messageInputRef}
