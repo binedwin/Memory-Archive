@@ -166,8 +166,15 @@ async def generate_chat_summary(chats: List[Chat], user: Account) -> str:
             "주어진 대화에서 핵심 주제, 언급된 장소, 사람, 특별한 기억을 중심으로 "
             "200자 이내로 요약해주세요. 완전한 문장으로 작성하세요."
         )
+
+        messages_history = [
+            {
+                "role": "user",
+                "content": summary_request
+            }
+        ]
         
-        summary = perplexity_chat(api_key, system_content, summary_request)
+        summary = perplexity_chat(api_key, system_content, messages_history)
         
         # 200자로 제한
         if len(summary) > 200:

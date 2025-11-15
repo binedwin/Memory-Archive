@@ -248,9 +248,9 @@
   flex-shrink: 0;
   width: 80px;
   height: 80px;
-  background-color: #FF4444;
+  background-color: #715038;
   color: white;
-  border: 2px solid #CC0000;
+  border: 2px solid #5d3e1e;
   border-radius: 6px;
   font-size: 40px;
   display: flex;
@@ -263,7 +263,7 @@
 }
 
 .add-image-button:hover {
-  background-color: #FF6666;
+  background-color: #715038;
   transform: scale(1.05);
 }
 
@@ -527,6 +527,54 @@
   background-color: #6B5940;
 }
 
+/* 로딩 오버레이 스타일 */
+.loading-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.6);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+  backdrop-filter: blur(5px);
+}
+
+.loading-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  background-color: #FFFFFF;
+  padding: 40px 60px;
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.loading-spinner {
+  width: 60px;
+  height: 60px;
+  border: 6px solid #F3F3F3;
+  border-top: 6px solid #8B7355;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.loading-text {
+  font-size: 18px;
+  font-weight: 600;
+  color: #333;
+  margin: 0;
+  letter-spacing: 0.5px;
+}
+
 /* 반응형 디자인 */
 @media (max-width: 1024px) {
   .main-content {
@@ -641,7 +689,7 @@
     height: 70px;
     border-radius: 6px;
     font-size: 40px;
-    border: 2px solid #CC0000;
+    border: 2px solid #49301e;
     z-index: auto;
   }
   
@@ -710,5 +758,20 @@
   .send-button {
     padding: 10px 20px;
     font-size: 13px;
+  }
+  
+  /* 로딩 오버레이 모바일 스타일 */
+  .loading-content {
+    padding: 30px 40px;
+  }
+  
+  .loading-spinner {
+    width: 50px;
+    height: 50px;
+    border-width: 5px;
+  }
+  
+  .loading-text {
+    font-size: 16px;
   }
 }

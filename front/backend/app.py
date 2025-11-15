@@ -36,6 +36,21 @@ from auth_service import (
     validate_password, validate_user_id, validate_name, validate_gender
 )
 
+# 위험도 점수 변환 함수
+def calculate_risk_level(score: int) -> str:
+    """
+    위험도 점수를 레벨로 변환
+    1-39: 안전
+    40-79: 경고
+    80-100: 위험
+    """
+    if score < 40:
+        return "안전"
+    elif score < 80:
+        return "경고"
+    else:
+        return "위험"
+
 # TTS 서비스 import
 try:
     from tts_service import text_to_speech
@@ -1228,15 +1243,35 @@ async def upload_user_image(
             vision_result = None
         
         # 8. 데이터베이스에 이미지 정보 저장 (슬롯 번호로)
-        new_image = AccountImage(
-            img_id=slot_number,  # 슬롯 번호 (1-5) 직접 할당
-            user_id=user_id,
-            img_url=str(file_path)
+        # 기존 레코드가 있는지 확인 (같은 user_id와 img_id 조합)
+        from sqlalchemy import and_
+        existing_image = await db.scalar(
+            select(AccountImage).where(
+                and_(
+                    AccountImage.user_id == user_id,
+                    AccountImage.img_id == slot_number
+                )
+            )
         )
         
-        db.add(new_image)
-        await db.commit()
-        await db.refresh(new_image)
+        if existing_image:
+            # 기존 레코드 업데이트
+            existing_image.img_url = str(file_path)
+            await db.commit()
+            await db.refresh(existing_image)
+            new_image = existing_image
+            logger.info(f"🔄 기존 이미지 업데이트: slot={slot_number}, path={file_path}")
+        else:
+            # 새 레코드 생성
+            new_image = AccountImage(
+                img_id=slot_number,  # 슬롯 번호 (1-5) 직접 할당
+                user_id=user_id,
+                img_url=str(file_path)
+            )
+            db.add(new_image)
+            await db.commit()
+            await db.refresh(new_image)
+            logger.info(f"➕ 새 이미지 생성: slot={slot_number}, path={file_path}")
         
         logger.info(f"✅ 이미지 업로드 완료: slot={slot_number}, path={file_path}")
         
@@ -1463,15 +1498,35 @@ async def generate_image_endpoint(user_id: str, db: AsyncSession = Depends(get_d
             logger.info(f"✅ Gemini 이미지 생성 완료: {image_path}")
             
             # 7. 데이터베이스에 이미지 정보 저장 (슬롯 번호로)
-            new_image = AccountImage(
-                img_id=slot_number,  # 슬롯 번호 (1-5) 직접 할당
-                user_id=user_id,
-                img_url=image_path  # generated_images/ 경로
+            # 기존 레코드가 있는지 확인 (같은 user_id와 img_id 조합)
+            from sqlalchemy import and_
+            existing_image = await db.scalar(
+                select(AccountImage).where(
+                    and_(
+                        AccountImage.user_id == user_id,
+                        AccountImage.img_id == slot_number
+                    )
+                )
             )
             
-            db.add(new_image)
-            await db.commit()
-            await db.refresh(new_image)
+            if existing_image:
+                # 기존 레코드 업데이트
+                existing_image.img_url = image_path
+                await db.commit()
+                await db.refresh(existing_image)
+                new_image = existing_image
+                logger.info(f"🔄 기존 Gemini 이미지 업데이트: slot={slot_number}, path={image_path}")
+            else:
+                # 새 레코드 생성
+                new_image = AccountImage(
+                    img_id=slot_number,  # 슬롯 번호 (1-5) 직접 할당
+                    user_id=user_id,
+                    img_url=image_path  # generated_images/ 경로
+                )
+                db.add(new_image)
+                await db.commit()
+                await db.refresh(new_image)
+                logger.info(f"➕ 새 Gemini 이미지 생성: slot={slot_number}, path={image_path}")
             
             logger.info(f"✅ DB 저장 완료: slot={slot_number}, img_id={new_image.img_id}")
             
@@ -1799,21 +1854,24 @@ async def analyze_user_records(user_id: str, db: AsyncSession = Depends(get_db))
         with open(gds_file_path, 'r', encoding='utf-8') as f:
             gds_content = f.read()
         
-        # 모든 records 조회
-        records_result = await db.execute(
-            select(Record)
-            .where(Record.user_id == user_id)
-            .order_by(Record.record_date.desc())
-        )
-        records = records_result.scalars().all()
+        # 모든 records 조회 - 직접 SQL 사용
+        from sqlalchemy import text
+        records_query = text("""
+            SELECT record_id, user_id, record_date, topic, conversation_count, risk_level
+            FROM records 
+            WHERE user_id = :user_id 
+            ORDER BY record_date DESC
+        """)
+        records_result = await db.execute(records_query, {"user_id": user_id})
+        records_rows = records_result.fetchall()
         
-        if not records:
+        if not records_rows:
             raise HTTPException(
                 status_code=404,
                 detail="분석할 활동 기록이 없습니다."
             )
         
-        logger.info(f"📊 {len(records)}개의 record 분석 시작")
+        logger.info(f"📊 {len(records_rows)}개의 record 분석 시작")
         
         from perplexity_service import analyze_cognitive_risk
         
@@ -1822,42 +1880,56 @@ async def analyze_user_records(user_id: str, db: AsyncSession = Depends(get_db))
         error_count = 0
         
         # 각 record에 대해 위험도 분석
-        for record in records:
+        for row in records_rows:
+            record_id, user_id_db, record_date, topic, conversation_count, risk_level = row
+            
             try:
                 # 해당 날짜의 사용자 메시지 내용 가져오기
                 from sqlalchemy import func, and_
-                chat_result = await db.execute(
-                    select(Chat.chat_content)
-                    .where(
-                        and_(
-                            Chat.user_id == user_id,
-                            Chat.speaker_role == 0,
-                            func.date(Chat.chat_created_at) == record.record_date
-                        )
-                    )
-                    .order_by(Chat.chat_created_at.asc())
-                )
-                chat_contents = [row[0] for row in chat_result.all()]
+                chat_query = text("""
+                    SELECT chat_content 
+                    FROM chats 
+                    WHERE user_id = :user_id 
+                      AND speaker_role = 0 
+                      AND DATE(chat_created_at) = :record_date
+                    ORDER BY chat_created_at ASC
+                """)
+                chat_result = await db.execute(chat_query, {
+                    "user_id": user_id,
+                    "record_date": record_date
+                })
+                chat_contents = [row[0] for row in chat_result.fetchall()]
                 
                 if len(chat_contents) < 3:
-                    logger.info(f"  ⏭️  {record.record_date}: 메시지 {len(chat_contents)}개로 부족 (최소 3개)")
+                    logger.info(f"  ⏭️  {record_date}: 메시지 {len(chat_contents)}개로 부족 (최소 3개)")
                     skip_count += 1
                     continue
                 
                 # Perplexity AI로 위험도 분석
-                logger.info(f"  🧠 {record.record_date}: {len(chat_contents)}개 메시지 분석 중...")
+                logger.info(f"  🧠 {record_date}: {len(chat_contents)}개 메시지 분석 중...")
                 
                 analysis_result = analyze_cognitive_risk(
                     chat_contents=chat_contents,
-                    date=str(record.record_date),
+                    date=str(record_date),
                     gds_content=gds_content
                 )
                 
-                # record 업데이트
-                record.risk_level = analysis_result.get('risk_level', '안전')
-                record.topic = analysis_result.get('topic', '대화 분석 완료')
+                # record 업데이트 (레벨만)
+                new_risk_level = analysis_result.get('risk_level', '안전')
+                new_topic = analysis_result.get('topic', '대화 분석 완료')
                 
-                logger.info(f"  ✅ {record.record_date}: {record.risk_level} - {record.topic[:30]}...")
+                update_query = text("""
+                    UPDATE records 
+                    SET risk_level = :risk_level, topic = :topic
+                    WHERE record_id = :record_id
+                """)
+                await db.execute(update_query, {
+                    "risk_level": new_risk_level,
+                    "topic": new_topic,
+                    "record_id": record_id
+                })
+                
+                logger.info(f"  ✅ {record_date}: {new_risk_level} - {new_topic[:30]}...")
                 success_count += 1
                 
                 # API 호출 제한 고려 (0.5초 대기)
@@ -1865,7 +1937,7 @@ async def analyze_user_records(user_id: str, db: AsyncSession = Depends(get_db))
                 await asyncio.sleep(0.5)
                 
             except Exception as e:
-                logger.error(f"  ❌ {record.record_date}: {str(e)}")
+                logger.error(f"  ❌ {record_date}: {str(e)}")
                 error_count += 1
                 continue
         
@@ -1878,7 +1950,7 @@ async def analyze_user_records(user_id: str, db: AsyncSession = Depends(get_db))
             "success": True,
             "message": "위험도 분석이 완료되었습니다.",
             "user_id": user_id,
-            "total": len(records),
+            "total": len(records_rows),
             "analyzed": success_count,
             "skipped": skip_count,
             "failed": error_count
@@ -1935,37 +2007,41 @@ async def analyze_single_record(user_id: str, record_date: str, db: AsyncSession
         with open(gds_file_path, 'r', encoding='utf-8') as f:
             gds_content = f.read()
         
-        # 해당 날짜의 record 조회
-        from sqlalchemy import func, and_
-        record_result = await db.execute(
-            select(Record).where(
-                and_(
-                    Record.user_id == user_id,
-                    Record.record_date == target_date
-                )
-            )
-        )
-        record = record_result.scalar_one_or_none()
+        # 해당 날짜의 record 조회 - 직접 SQL 사용
+        from sqlalchemy import text
+        record_query = text("""
+            SELECT record_id, user_id, record_date, topic, conversation_count, risk_level
+            FROM records 
+            WHERE user_id = :user_id AND record_date = :record_date
+        """)
+        record_result = await db.execute(record_query, {
+            "user_id": user_id,
+            "record_date": target_date
+        })
+        record_row = record_result.fetchone()
         
-        if not record:
+        if not record_row:
             raise HTTPException(
                 status_code=404,
                 detail=f"해당 날짜의 활동 기록을 찾을 수 없습니다. (date: {record_date})"
             )
         
-        # 해당 날짜의 사용자 메시지 내용 가져오기
-        chat_result = await db.execute(
-            select(Chat.chat_content)
-            .where(
-                and_(
-                    Chat.user_id == user_id,
-                    Chat.speaker_role == 0,
-                    func.date(Chat.chat_created_at) == target_date
-                )
-            )
-            .order_by(Chat.chat_created_at.asc())
-        )
-        chat_contents = [row[0] for row in chat_result.all()]
+        record_id, _, _, old_topic, _, old_risk = record_row
+        
+        # 해당 날짜의 사용자 메시지 내용 가져오기 - 직접 SQL 사용
+        chat_query = text("""
+            SELECT chat_content 
+            FROM chats 
+            WHERE user_id = :user_id 
+              AND speaker_role = 0 
+              AND DATE(chat_created_at) = :record_date
+            ORDER BY chat_created_at ASC
+        """)
+        chat_result = await db.execute(chat_query, {
+            "user_id": user_id,
+            "record_date": target_date
+        })
+        chat_contents = [row[0] for row in chat_result.fetchall()]
         
         if len(chat_contents) < 3:
             raise HTTPException(
@@ -1984,25 +2060,33 @@ async def analyze_single_record(user_id: str, record_date: str, db: AsyncSession
             gds_content=gds_content
         )
         
-        # record 업데이트
-        old_risk = record.risk_level
-        old_topic = record.topic
+        # record 업데이트 (레벨만)
+        new_risk_level = analysis_result.get('risk_level', '안전')
+        new_topic = analysis_result.get('topic', '대화 분석 완료')
         
-        record.risk_level = analysis_result.get('risk_level', '안전')
-        record.topic = analysis_result.get('topic', '대화 분석 완료')
+        update_query = text("""
+            UPDATE records 
+            SET risk_level = :risk_level, topic = :topic
+            WHERE record_id = :record_id
+        """)
+        await db.execute(update_query, {
+            "risk_level": new_risk_level,
+            "topic": new_topic,
+            "record_id": record_id
+        })
         
         await db.commit()
         
-        logger.info(f"  ✅ {record_date}: {record.risk_level} - {record.topic[:30]}...")
+        logger.info(f"  ✅ {record_date}: {new_risk_level} - {new_topic[:30]}...")
         
         return {
             "success": True,
             "message": "위험도 분석이 완료되었습니다.",
             "date": record_date,
             "old_risk_level": old_risk,
-            "new_risk_level": record.risk_level,
+            "new_risk_level": new_risk_level,
             "old_topic": old_topic,
-            "new_topic": record.topic,
+            "new_topic": new_topic,
             "message_count": len(chat_contents)
         }
         
@@ -2044,13 +2128,37 @@ async def get_user_records(user_id: str, db: AsyncSession = Depends(get_db)):
                 detail=f"사용자를 찾을 수 없습니다. (user_id: {user_id})"
             )
         
-        # 활동 기록 조회 (최신순)
-        result = await db.execute(
-            select(Record)
-            .where(Record.user_id == user_id)
-            .order_by(Record.record_date.desc())
-        )
-        records = result.scalars().all()
+        # 활동 기록 조회 (최신순) - 직접 SQL 사용 (risk_score 컬럼이 없으므로)
+        from sqlalchemy import text
+        sql_query = text("""
+            SELECT record_id, user_id, record_date, topic, conversation_count, risk_level
+            FROM records 
+            WHERE user_id = :user_id 
+            ORDER BY record_date DESC
+        """)
+        result = await db.execute(sql_query, {"user_id": user_id})
+        rows = result.fetchall()
+        # 수동으로 Record 객체 생성
+        records = []
+        for row in rows:
+            record = Record()
+            record.record_id = row[0]
+            record.user_id = row[1]
+            record.record_date = row[2]
+            record.topic = row[3]
+            record.conversation_count = row[4]
+            record.risk_level = row[5]
+            records.append(record)
+        
+        # risk_level에서 점수 계산 (안전: 0, 경고: 50, 위험: 100)
+        def get_risk_score_from_level(level: str) -> int:
+            if level == '안전':
+                return 0
+            elif level == '경고':
+                return 50
+            elif level == '위험':
+                return 100
+            return 0
         
         records_list = [
             {
@@ -2058,6 +2166,7 @@ async def get_user_records(user_id: str, db: AsyncSession = Depends(get_db)):
                 "date": str(record.record_date),
                 "topic": record.topic,
                 "conversationCount": record.conversation_count,
+                "riskScore": get_risk_score_from_level(record.risk_level),
                 "riskLevel": record.risk_level
             }
             for record in records
@@ -2075,7 +2184,7 @@ async def get_user_records(user_id: str, db: AsyncSession = Depends(get_db)):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"활동 기록 조회 실패: {e}")
+        logger.error(f"활동 기록 조회 실패: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
             detail=f"활동 기록 조회 중 오류가 발생했습니다: {str(e)}"

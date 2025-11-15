@@ -1,6 +1,6 @@
 // 상수 정의
 
-export const SERVICE_NAME = '치매 예방 서비스'
+export const SERVICE_NAME = 'Memory Archive'
 
 export const ROUTES = {
   HOME: '/',

@@ -150,6 +150,7 @@ def build_system_content_with_user_info(
     
     base_instruction = (
         "답변은 친근하고 대화체 스타일로 작성해 주세요. "
+        "어르신이라는 말은 빼주세요 "
         "질문자는 80대 한국인이고 과거 회상 및 치매 예방을 위해 대화 중입니다. "
         "위 사용자 정보와 이전 대화 요약을 참고하여 개인화된 대화를 진행하세요. "
         "대화 히스토리를 통해 이전에 나눈 이야기들을 자연스럽게 언급하며 대화를 이어가세요. "
@@ -222,7 +223,7 @@ def analyze_cognitive_risk(
     date: str,
     gds_content: str,
     api_key: Optional[str] = None
-) -> Dict[str, str]:
+) -> Dict[str, any]:
     """
     GDS 기준으로 대화 내용을 분석하여 인지 위험도를 평가
     
@@ -233,7 +234,7 @@ def analyze_cognitive_risk(
         api_key (str): Perplexity API 키
     
     반환값:
-        dict: {'risk_level': '안전/경고/위험', 'topic': '분석 내용'}
+        dict: {'risk_score': 1-100, 'risk_level': '안전/경고/위험', 'topic': '분석 내용'}
     """
     if api_key is None:
         api_key = os.getenv("PERPLEXITY_API_KEY")
@@ -247,15 +248,15 @@ def analyze_cognitive_risk(
     # 대화 내용을 하나의 문자열로 결합
     conversation_text = "\n".join([f"- {content}" for content in chat_contents])
     
-    # 시스템 프롬프트: GDS 기준과 분석 지침
+    # 시스템 프롬프트: GDS 기준과 분석 지침 (레벨 기반)
     system_content = f"""당신은 치매 전문가입니다. 다음 GDS(Global Deterioration Scale) 기준을 참고하여 환자의 대화 내용을 분석하고 인지 능력 위험도를 평가하세요.
 
 {gds_content}
 
-**분석 기준:**
-- GDS 1-2단계: "안전" (정상, 매우 경미한 인지 장애)
-- GDS 3-4단계: "경고" (경미한~중등도 인지 장애)
-- GDS 5-7단계: "위험" (중증 인지 장애)
+**위험도 평가 기준:**
+- "안전": 정상, 매우 경미한 인지 장애 (GDS 1-2단계) - 기억력과 지남력 정상, 일상 대화에 문제 없음
+- "경고": 경미한~중등도 인지 장애 (GDS 3-4단계) - 최근 기억력 저하, 단어 회상 어려움, 일상 활동 일부 어려움
+- "위험": 중증 인지 장애 (GDS 5-7단계) - 심각한 기억력 상실, 지남력 장애, 일상 활동 불가능
 
 **평가 요소:**
 1. 기억력: 최근 사건 기억, 이름/장소 기억
@@ -264,11 +265,11 @@ def analyze_cognitive_risk(
 4. 대화의 논리성과 맥락 이해
 
 **응답 형식 (반드시 이 형식을 따르세요):**
-위험도: [안전/경고/위험]
+위험도 레벨: [안전/경고/위험 중 하나]
 요약: [30자 이내로 분석 결과 요약]
 
 예시:
-위험도: 경고
+위험도 레벨: 경고
 요약: 최근 기억력 저하, 단어 회상 어려움"""
 
     # 사용자 프롬프트: 분석할 대화 내용
@@ -308,14 +309,14 @@ def analyze_cognitive_risk(
         result = response.json()
         ai_response = result['choices'][0]['message']['content'].strip()
         
-        # 응답 파싱
-        risk_level = '안전'
+        # 응답 파싱 (레벨 기반)
+        risk_level = '안전'  # 기본값
         topic = '대화 분석 완료'
         
-        # "위험도:" 패턴 찾기
-        risk_match = re.search(r'위험도:\s*(안전|경고|위험)', ai_response)
-        if risk_match:
-            risk_level = risk_match.group(1)
+        # "위험도 레벨:" 패턴 찾기
+        level_match = re.search(r'위험도\s*레벨:\s*(안전|경고|위험)', ai_response)
+        if level_match:
+            risk_level = level_match.group(1).strip()
         
         # "요약:" 패턴 찾기
         topic_match = re.search(r'요약:\s*(.+?)(?:\n|$)', ai_response)

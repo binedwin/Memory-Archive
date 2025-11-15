@@ -84,7 +84,7 @@ class Record(Base):
     record_date = Column(Date, nullable=False, comment="기록 날짜")
     topic = Column(String(200), nullable=False, comment="주제")
     conversation_count = Column(Integer, nullable=False, default=0, comment="대화 문장 수")
-    risk_level = Column(String(20), nullable=False, default="안전", comment="위험도 수준")
+    risk_level = Column(String(20), nullable=False, default="안전", comment="위험도 수준 (안전/경고/위험)")
     
     # 관계 설정
     account = relationship("Account", back_populates="records")

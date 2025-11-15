@@ -1,0 +1,24 @@
+{
+  "metadata": {
+    "user_id": "1234",
+    "generated_at": "2025-11-14T00:44:33.665574",
+    "source": "user_summary_and_vision"
+  },
+  "vision_analysis": {
+    "raw_objects": [
+      "elderly person",
+      "family",
+      "home"
+    ],
+    "era_style": "Nostalgic Korean Style, Warm Family Photo",
+    "emotion_vibe": "Warmth, Family Love, Peaceful Memory",
+    "descriptive_caption": "a warm scene of 이정빈 with family in 경기도 광주시"
+  },
+  "user_context": {
+    "name": "이정빈",
+    "gender": "남성",
+    "birth_date": "2000-07-13",
+    "hometown": "경기도 광주시",
+    "summary": "나는2000년도에 안동대를 입학해서 현재 2025년도에는 4학년으로 대학생활을 하고있어. 나는 안동 찜닭은 싫어 차라리 두찜을 좋아해. 안동대 근처에서는 식당이 별로없어. 근데 내가 제일 좋아하는 식당은 피오르 달리조야"
+  }
+}

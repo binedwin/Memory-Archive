@@ -572,12 +572,11 @@ function Home() {
             return newSlots
           })
           
-          // 첫 이미지면 메인 이미지로 설정
-          if (!mainImageUrl) {
-            setMainImageUrl(imageUrl)
-          }
+          // 생성된 이미지를 메인 이미지로 자동 설정
+          setMainImageUrl(imageUrl)
           
-          alert('AI 이미지 생성이 완료되었습니다!')
+          // alert 제거하고 자동으로 표시
+          console.log('✅ AI 이미지가 메인 화면에 표시되었습니다.')
         }
         
       } else {
@@ -652,6 +651,16 @@ function Home() {
     <div className="app-container">
       <Header navLinks={NAVIGATION_LINKS.HOME} />
 
+      {/* 이미지 생성 로딩 오버레이 */}
+      {isGeneratingImage && (
+        <div className="loading-overlay">
+          <div className="loading-content">
+            <div className="loading-spinner"></div>
+            <p className="loading-text">이미지 생성중입니다</p>
+          </div>
+        </div>
+      )}
+
       {/* 메인 콘텐츠 영역 */}
       <main className="main-content">
         {/* 왼쪽 패널 */}
@@ -707,7 +716,7 @@ function Home() {
                 disabled={isGeneratingImage}
                 title="AI가 추억 이미지 생성"
               >
-                {isGeneratingImage ? '⏳' : '🎨'}
+                {isGeneratingImage ? '⏳' : '📷'}
               </button>
             </div>
           </div>

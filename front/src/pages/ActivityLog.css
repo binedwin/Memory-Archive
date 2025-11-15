@@ -181,4 +181,160 @@
   }
 }
 
+/* 위험도 통계 스타일 */
+.risk-stats-summary {
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+  margin-bottom: 30px;
+  padding: 20px;
+  background-color: #F8F9FA;
+  border-radius: 10px;
+}
 
+.risk-stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.risk-stat-item.total {
+  border-left: 2px solid #DDD;
+  padding-left: 40px;
+}
+
+.risk-stat-label {
+  font-size: 14px;
+  color: #666;
+  font-weight: 500;
+}
+
+.risk-stat-count {
+  font-size: 28px;
+  font-weight: 700;
+  color: #333;
+}
+
+/* 치매 진행도 바 */
+.dementia-progress-container {
+  margin-bottom: 30px;
+}
+
+.dementia-progress-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+}
+
+.dementia-label-left {
+  color: #4CAF50;
+}
+
+.dementia-label-right {
+  color: #F44336;
+}
+
+.dementia-progress-bar {
+  width: 100%;
+  height: 50px;
+  background: linear-gradient(to right, #E8F5E9 0%, #FFF9C4 50%, #FFEBEE 100%);
+  border-radius: 25px;
+  overflow: hidden;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.1);
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.dementia-progress-fill {
+  height: 100%;
+  border-radius: 25px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 15px;
+  transition: all 0.8s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  min-width: 50px;
+}
+
+.dementia-progress-text {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.dementia-progress-indicator {
+  text-align: center;
+  margin-top: 8px;
+}
+
+.dementia-progress-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: #333;
+  display: inline-block;
+  padding: 8px 20px;
+  background-color: #F8F9FA;
+  border-radius: 20px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+/* 모바일 반응형 - 통계 */
+@media (max-width: 768px) {
+  .risk-stats-summary {
+    flex-wrap: wrap;
+    gap: 15px;
+    padding: 15px;
+  }
+
+  .risk-stat-item {
+    flex: 1;
+    min-width: 70px;
+  }
+
+  .risk-stat-item.total {
+    border-left: none;
+    border-top: 2px solid #DDD;
+    padding-left: 0;
+    padding-top: 15px;
+    width: 100%;
+    flex-basis: 100%;
+  }
+
+  .risk-stat-label {
+    font-size: 12px;
+  }
+
+  .risk-stat-count {
+    font-size: 22px;
+  }
+
+  /* 치매 진행도 바 모바일 스타일 */
+  .dementia-progress-labels {
+    font-size: 12px;
+  }
+
+  .dementia-progress-bar {
+    height: 40px;
+    border-radius: 20px;
+  }
+
+  .dementia-progress-fill {
+    padding-right: 10px;
+    min-width: 40px;
+  }
+
+  .dementia-progress-text {
+    font-size: 14px;
+  }
+
+  .dementia-progress-value {
+    font-size: 20px;
+    padding: 6px 16px;
+  }
+}

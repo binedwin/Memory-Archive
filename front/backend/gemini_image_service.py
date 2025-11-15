@@ -118,10 +118,25 @@ def generate_enhanced_prompt_with_summary(prompt_data: Dict[str, Any]) -> str:
         
         # 프롬프트 구성
         prompt_parts = []
-        
+
+         # ✅ 1순위: 사용자 컨텍스트 (summary) - 가장 중요!
+        if user_summary and len(user_summary) > 10:
+            # summary를 최대한 활용 (200자까지 확장)
+            summary_text = user_summary[:200] if len(user_summary) > 200 else user_summary
+            prompt_parts.append(f"Main scene based on memories: {summary_text}")
+            logger.info(f"📝 Summary 우선 사용: {summary_text[:50]}...")
+        elif caption:
+            # summary가 없으면 caption 사용
+            prompt_parts.append(f"Scene: {caption}")
+            logger.info("📝 Summary 없음, caption 사용")
+        else:
+            # 둘 다 없으면 기본 장면
+            prompt_parts.append(f"a warm nostalgic scene of {name} in {hometown}")
+            logger.info("📝 기본 장면 사용")
+
         # 1. 기본 장면 설명
-        if caption:
-            prompt_parts.append(caption)
+        if caption and user_summary:
+            prompt_parts.append(f"Additional details: {caption}")
         
         # 2. 시대/스타일
         if era_style:
@@ -135,11 +150,6 @@ def generate_enhanced_prompt_with_summary(prompt_data: Dict[str, Any]) -> str:
         if objects:
             prompt_parts.append(f"Elements: {objects}")
         
-        # 5. 사용자 컨텍스트 (요약이 있으면)
-        if user_summary and len(user_summary) > 10:
-            # 요약에서 핵심 키워드 추출 (간단하게)
-            summary_hint = f"Based on memories: {user_summary[:100]}"
-            prompt_parts.append(summary_hint)
         
         # 6. 고향 정보
         if hometown and hometown != "알 수 없음":

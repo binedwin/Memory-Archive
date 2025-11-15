@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import Header from '../components/Header'
 import { ActivityRecord, RiskLevel } from '../types'
 import { NAVIGATION_LINKS, RISK_LEVEL_CLASSES } from '../constants'
@@ -10,10 +9,49 @@ import './ActivityLog.css'
 function ActivityLog() {
   const navigate = useNavigate()
   const [activityRecords, setActivityRecords] = useState<ActivityRecord[]>([])
-  const [conversationData, setConversationData] = useState<{ date: string; count: number }[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [analyzingDates, setAnalyzingDates] = useState<Set<string>>(new Set())
+
+  // 위험도 레벨별 횟수 계산
+  const getRiskStatistics = () => {
+    const safeCount = activityRecords.filter(r => r.riskLevel === '안전').length
+    const warningCount = activityRecords.filter(r => r.riskLevel === '경고').length
+    const dangerCount = activityRecords.filter(r => r.riskLevel === '위험').length
+    const total = safeCount + warningCount + dangerCount
+
+    if (total === 0) {
+      return { 
+        safePercent: 0, 
+        warningPercent: 0, 
+        dangerPercent: 0, 
+        safeCount: 0, 
+        warningCount: 0, 
+        dangerCount: 0, 
+        total: 0,
+        dementiaProgress: 0 // 치매 진행도 (0-100)
+      }
+    }
+
+    // 치매 진행도 계산 (가중 평균)
+    // 안전: 0점 (왼쪽), 경고: 50점 (중간), 위험: 100점 (오른쪽)
+    const safePercent = (safeCount / total) * 100
+    const warningPercent = (warningCount / total) * 100
+    const dangerPercent = (dangerCount / total) * 100
+    
+    const dementiaProgress = (safePercent * 0 + warningPercent * 50 + dangerPercent * 100) / 100
+
+    return {
+      safePercent,
+      warningPercent,
+      dangerPercent,
+      safeCount,
+      warningCount,
+      dangerCount,
+      total,
+      dementiaProgress: Math.round(dementiaProgress) // 치매 진행도 (0-100)
+    }
+  }
 
   // 로그인 체크
   useEffect(() => {
@@ -51,30 +89,24 @@ function ActivityLog() {
         console.log('✅ 활동 기록 조회 성공:', data)
 
         if (data.success && data.records) {
+          // risk_level에서 점수 계산 (안전: 0, 경고: 50, 위험: 100)
+          const getRiskScoreFromLevel = (level: string): number => {
+            if (level === '안전') return 0
+            if (level === '경고') return 50
+            if (level === '위험') return 100
+            return 0
+          }
+
           // ActivityRecord 형식으로 변환
           const records: ActivityRecord[] = data.records.map((record: any) => ({
             date: record.date,
             summary: record.topic,
             conversationCount: record.conversationCount,
+            riskScore: record.riskScore || getRiskScoreFromLevel(record.riskLevel),
             riskLevel: record.riskLevel as RiskLevel
           }))
 
           setActivityRecords(records)
-
-          // 차트 데이터 생성 (날짜를 MM-DD 형식으로 변환)
-          const chartData = records
-            .map(record => {
-              const dateObj = new Date(record.date)
-              const month = String(dateObj.getMonth() + 1).padStart(2, '0')
-              const day = String(dateObj.getDate()).padStart(2, '0')
-              return {
-                date: `${month}-${day}`,
-                count: record.conversationCount
-              }
-            })
-            .reverse() // 시간순으로 정렬 (과거 -> 현재)
-
-          setConversationData(chartData)
         }
       } catch (error) {
         console.error('❌ 활동 기록 조회 실패:', error)
@@ -122,6 +154,16 @@ function ActivityLog() {
       const data = await response.json()
       console.log('✅ 위험도 분석 완료:', data)
 
+      // risk_level에서 점수 계산
+      const getRiskScoreFromLevel = (level: string): number => {
+        if (level === '안전') return 0
+        if (level === '경고') return 50
+        if (level === '위험') return 100
+        return 0
+      }
+
+      const newRiskScore = getRiskScoreFromLevel(data.new_risk_level)
+
       // 해당 날짜의 record 업데이트
       setActivityRecords(prevRecords =>
         prevRecords.map(record =>
@@ -129,13 +171,14 @@ function ActivityLog() {
             ? {
                 ...record,
                 summary: data.new_topic,
+                riskScore: newRiskScore,
                 riskLevel: data.new_risk_level as RiskLevel
               }
             : record
         )
       )
 
-      alert(`${date} 위험도 분석 완료!\n\n위험도: ${data.new_risk_level}\n내용: ${data.new_topic}`)
+      alert(`${date} 위험도 분석 완료!\n\n위험도 레벨: ${data.new_risk_level}\n내용: ${data.new_topic}`)
 
     } catch (error: any) {
       console.error('❌ 위험도 분석 실패:', error)
@@ -212,45 +255,71 @@ function ActivityLog() {
           </div>
         ) : (
           <>
-            {/* 대화횟수 추이 그래프 */}
+            {/* 치매 진행도 */}
             <div className="chart-section">
-              <h2 className="chart-title">대화횟수 추이</h2>
-              <div className="chart-container">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={conversationData} margin={{ top: 5, right: 20, left: 10, bottom: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5E5DC" />
-                    <XAxis 
-                      dataKey="date" 
-                      stroke="#666"
-                      angle={-45}
-                      textAnchor="end"
-                      height={50}
-                      tick={{ fontSize: 12 }}
-                    />
-                    <YAxis 
-                      stroke="#666"
-                      domain={[0, 'auto']}
-                      tick={{ fontSize: 12 }}
-                      label={{ value: '대화횟수', angle: -90, position: 'insideLeft', offset: 0 }}
-                    />
-                    <Tooltip 
-                      contentStyle={{ 
-                        backgroundColor: '#FFF', 
-                        border: '1px solid #D0D0D0',
-                        borderRadius: '6px'
-                      }}
-                    />
-                    <Line 
-                      type="monotone" 
-                      dataKey="count" 
-                      stroke="#5AA6E8" 
-                      strokeWidth={2}
-                      dot={{ fill: '#5AA6E8', r: 4 }}
-                      activeDot={{ r: 6 }}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
+              <h2 className="chart-title">치매 진행도</h2>
+              {(() => {
+                const stats = getRiskStatistics()
+                return (
+                  <>
+                    <div className="risk-stats-summary">
+                      <div className="risk-stat-item">
+                        <span className="risk-stat-label">안전</span>
+                        <span className="risk-stat-count">{stats.safeCount}회</span>
+                      </div>
+                      <div className="risk-stat-item">
+                        <span className="risk-stat-label">경고</span>
+                        <span className="risk-stat-count">{stats.warningCount}회</span>
+                      </div>
+                      <div className="risk-stat-item">
+                        <span className="risk-stat-label">위험</span>
+                        <span className="risk-stat-count">{stats.dangerCount}회</span>
+                      </div>
+                      <div className="risk-stat-item total">
+                        <span className="risk-stat-label">전체</span>
+                        <span className="risk-stat-count">{stats.total}회</span>
+                      </div>
+                    </div>
+
+                    {/* 치매 진행도 바 */}
+                    <div className="dementia-progress-container">
+                      <div className="dementia-progress-labels">
+                        <span className="dementia-label-left">안전</span>
+                        <span className="dementia-label-right">치매 위험</span>
+                      </div>
+                      <div className="dementia-progress-bar">
+                        <div 
+                          className="dementia-progress-fill"
+                          style={{ 
+                            width: `${stats.dementiaProgress}%`,
+                            background: (() => {
+                              // 진행도에 따라 색상 계산 (0-100%)
+                              const progress = stats.dementiaProgress
+                              if (progress < 33) {
+                                // 초록색 (0-33%)
+                                return `linear-gradient(to right, #4CAF50, #66BB6A)`
+                              } else if (progress < 66) {
+                                // 노란색 (33-66%)
+                                return `linear-gradient(to right, #FFC107, #FFB74D)`
+                              } else {
+                                // 빨간색 (66-100%)
+                                return `linear-gradient(to right, #F44336, #E57373)`
+                              }
+                            })()
+                          }}
+                        >
+                          {stats.dementiaProgress > 10 && (
+                            <span className="dementia-progress-text">{stats.dementiaProgress}%</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="dementia-progress-indicator">
+                        <span className="dementia-progress-value">{stats.dementiaProgress}%</span>
+                      </div>
+                    </div>
+                  </>
+                )
+              })()}
             </div>
 
             {/* 활동기록 테이블 */}
@@ -306,7 +375,7 @@ function ActivityLog() {
                           <td>{record.conversationCount}</td>
                           <td>
                             <span className={`risk-badge ${getRiskLevelClass(record.riskLevel)}`}>
-                              {record.riskLevel}
+                              {record.riskLevel} ({record.riskScore}점)
                             </span>
                           </td>
                           <td style={{ textAlign: 'center' }}>
