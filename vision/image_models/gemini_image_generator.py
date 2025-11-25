@@ -87,52 +87,15 @@ class GeminiImageGenerator:
             개선된 이미지 생성 프롬프트
         """
         try:
-            vision = vision_data["vision_analysis"]
+            # 고정된 프롬프트
+            fixed_prompt = (
+                "오래된 일기장"
+            )
             
-            # 분석 결과 추출
-            objects = ", ".join(vision.get("raw_objects", []))
-            era_style = vision.get("era_style", "")
-            emotion = vision.get("emotion_vibe", "")
-            caption = vision.get("descriptive_caption", "")
+            logger.info(f"✅ 고정 프롬프트 사용: {fixed_prompt[:80]}...")
             
-            logger.info("🤖 Gemini에 프롬프트 개선 요청 중...")
+            return fixed_prompt
             
-            # Gemini에게 프롬프트 개선 요청
-            request_text = f"""
-You are an expert at creating prompts for AI image generation.
-
-Based on the following image analysis data, create a detailed, vivid, and effective English prompt for generating a high-quality image:
-
-- Objects/Elements: {objects}
-- Era/Style: {era_style}
-- Emotion/Vibe: {emotion}
-- Description: {caption}
-
-IMPORTANT RESTRICTIONS:
-- DO NOT include any real people's names (politicians, celebrities, etc.)
-- Replace specific names with generic descriptions like "two leaders", "businesspeople", "officials"
-- Avoid politically sensitive content
-
-Requirements:
-1. Write in English only
-2. Be specific and descriptive about VISUAL elements only
-3. Include artistic style, lighting, composition details
-4. Keep it concise but detailed (under 300 characters)
-5. Focus on visual details that AI image generators understand well
-6. Output ONLY the prompt, no explanations or extra text
-
-Generate the optimized prompt:"""
-
-            response = self.prompt_model.generate_content(request_text)
-            enhanced_prompt = response.text.strip().strip('"\'')
-            
-            logger.info(f"✅ 프롬프트 생성 완료: {enhanced_prompt[:80]}...")
-            
-            return enhanced_prompt
-            
-        except KeyError as e:
-            logger.error(f"❌ 필수 필드 누락: {e}")
-            raise ValueError(f"Vision 데이터에 필수 필드가 없습니다: {e}")
         except Exception as e:
             logger.error(f"❌ 프롬프트 생성 실패: {e}")
             raise

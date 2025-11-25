@@ -93,85 +93,35 @@ def create_user_prompt_data(
 
 def generate_enhanced_prompt_with_summary(prompt_data: Dict[str, Any]) -> str:
     """
-    사용자 정보를 활용한 개선된 프롬프트 생성
+    고정된 프롬프트로 이미지 생성
     
     Args:
-        prompt_data: 프롬프트 데이터 (vision_analysis + user_context)
+        prompt_data: 프롬프트 데이터 (사용하지 않음)
         
     Returns:
-        이미지 생성용 개선된 프롬프트
+        이미지 생성용 고정 프롬프트
     """
     try:
-        vision = prompt_data["vision_analysis"]
-        user = prompt_data["user_context"]
+        # 고정된 메인 프롬프트
+        main_scene = "오래된 일기장"
         
-        # 기본 요소 추출
-        objects = ", ".join(vision.get("raw_objects", []))
-        era_style = vision.get("era_style", "")
-        emotion = vision.get("emotion_vibe", "")
-        caption = vision.get("descriptive_caption", "")
-        
-        # 사용자 컨텍스트 추가
-        user_summary = user.get("summary", "")
-        hometown = user.get("hometown", "")
-        name = user.get("name", "")
-        
-        # 프롬프트 구성
-        prompt_parts = []
-
-         # ✅ 1순위: 사용자 컨텍스트 (summary) - 가장 중요!
-        if user_summary and len(user_summary) > 10:
-            # summary를 최대한 활용 (200자까지 확장)
-            summary_text = user_summary[:200] if len(user_summary) > 200 else user_summary
-            prompt_parts.append(f"Main scene based on memories: {summary_text}")
-            logger.info(f"📝 Summary 우선 사용: {summary_text[:50]}...")
-        elif caption:
-            # summary가 없으면 caption 사용
-            prompt_parts.append(f"Scene: {caption}")
-            logger.info("📝 Summary 없음, caption 사용")
-        else:
-            # 둘 다 없으면 기본 장면
-            prompt_parts.append(f"a warm nostalgic scene of {name} in {hometown}")
-            logger.info("📝 기본 장면 사용")
-
-        # 1. 기본 장면 설명
-        if caption and user_summary:
-            prompt_parts.append(f"Additional details: {caption}")
-        
-        # 2. 시대/스타일
-        if era_style:
-            prompt_parts.append(f"Style: {era_style}")
-        
-        # 3. 감정/분위기
-        if emotion:
-            prompt_parts.append(f"Mood: {emotion}")
-        
-        # 4. 객체/요소
-        if objects:
-            prompt_parts.append(f"Elements: {objects}")
-        
-        
-        # 6. 고향 정보
-        if hometown and hometown != "알 수 없음":
-            prompt_parts.append(f"Location: {hometown}, Korea")
-        
-        # 프롬프트 조합
-        enhanced_prompt = ", ".join(prompt_parts)
-        
-        # 공통 품질 개선 지시사항 추가
+        # 공통 품질 개선 지시사항
         quality_instructions = (
-            "high quality, detailed, photorealistic, warm lighting, "
-            "nostalgic atmosphere, Korean traditional elements"
+            "emotional and nostalgic, reminiscent of old memories, sometimes tearful, "
+            "1980s Korean atmosphere, vintage Korean style, warm sentimental mood, "
+            "high quality, detailed, photorealistic"
         )
         
-        final_prompt = f"{enhanced_prompt}, {quality_instructions}"
+        # 최종 프롬프트 조합
+        final_prompt = f"{main_scene}"
         
-        logger.info(f"✅ 개선 프롬프트 생성: {final_prompt[:80]}...")
+        logger.info(f"✅ 고정 프롬프트 생성: {final_prompt[:80]}...")
         return final_prompt
         
     except Exception as e:
         logger.error(f"❌ 프롬프트 생성 실패: {e}")
         raise
+        
 
 
 def generate_image_for_user(
@@ -240,7 +190,7 @@ print(f'IMAGE_PATH:{{image_path}}')
         
         if result.returncode != 0:
             logger.error(f"Gemini 에러:\n{result.stderr}")
-            raise Exception(f"Gemini 이미지 생성 실패 (exit code: {result.returncode})")
+            raise Exception(f" ^^ (exit code: {result.returncode})")
         
         # 생성된 이미지 경로 추출
         output_lines = result.stdout.split('\n')

@@ -1554,7 +1554,7 @@ async def generate_image_endpoint(user_id: str, db: AsyncSession = Depends(get_d
             logger.error(f"Gemini 이미지 생성 실패: {e}", exc_info=True)
             raise HTTPException(
                 status_code=500,
-                detail=f"이미지 생성 중 오류가 발생했습니다: {str(e)}"
+                detail=f"API 비용 문제로 이미지 생성은 잠시 중단되었습니다. 관리자에게 문의해주세요: {str(e)}"
             )
         
     except HTTPException:

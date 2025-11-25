@@ -34,9 +34,9 @@ class AccountImage(Base):
     """사용자 이미지 테이블"""
     __tablename__ = "account_images"
     
-    img_id = Column(Integer, primary_key=True, autoincrement=True, nullable=False, comment="이미지 고유 번호")
     user_id = Column(String(20), ForeignKey("accounts.user_id", ondelete="CASCADE", onupdate="CASCADE"), 
-                     nullable=False, comment="사용자 ID (FK)")
+                     primary_key=True, nullable=False, comment="사용자 ID (FK)")
+    img_id = Column(Integer, primary_key=True, nullable=False, comment="이미지 슬롯 번호 (1-5)")
     img_url = Column(String(200), nullable=False, comment="이미지 파일 경로")
     
     # 관계 설정

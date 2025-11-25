@@ -1,0 +1,24 @@
+{
+  "metadata": {
+    "user_id": "memory",
+    "generated_at": "2025-11-25T15:39:12.304896",
+    "source": "user_summary_and_vision"
+  },
+  "vision_analysis": {
+    "raw_objects": [
+      "car",
+      "dog",
+      "person"
+    ],
+    "era_style": "Classic Black And White Photo, 1970S Retro Style",
+    "emotion_vibe": "Childhood Innocence, Nostalgia And Memories, Joy And Happiness",
+    "descriptive_caption": "a photography of children playing on a playground"
+  },
+  "user_context": {
+    "name": "이정빈",
+    "gender": "남성",
+    "birth_date": "1950-02-15",
+    "hometown": "경상북도 안동시",
+    "summary": "korea의 1980년대 놀이터서 아이들과 딱지치기를 하고 술래잡기를 했었어."
+  }
+}

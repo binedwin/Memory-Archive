@@ -83,13 +83,16 @@ function Home() {
           if (result.success && result.images) {
             console.log(`사용자 이미지 ${result.count}개 로드됨`)
             
+            // 캐시 버스터 추가 (타임스탬프)
+            const timestamp = new Date().getTime()
+            
             // 슬롯 상태 업데이트
             const newSlots: ImageSlot[] = [1, 2, 3, 4, 5].map(slotNum => {
               const image = result.images.find((img: any) => img.slot_number === slotNum)
               
               if (image) {
-                // API URL을 사용하여 이미지를 로드
-                const imageUrl = getApiEndpoint(image.api_url)
+                // API URL을 사용하여 이미지를 로드 (캐시 버스터 추가)
+                const imageUrl = getApiEndpoint(image.api_url) + `&t=${timestamp}`
                 
                 return {
                   slot_number: slotNum,
@@ -393,28 +396,69 @@ function Home() {
           const result = await response.json()
           console.log('✅ 이미지 업로드 완료:', result)
           
-          // 슬롯 상태 업데이트
-          setImageSlots(prevSlots => {
-            const newSlots = [...prevSlots]
-            const slotIndex = result.image.slot_number - 1
-            
-            // API URL을 사용하여 이미지 로드
-            const imageUrl = getApiEndpoint(result.image.api_url)
-            
-            newSlots[slotIndex] = {
-              slot_number: result.image.slot_number,
-              img_id: result.image.img_id,
-              img_url: imageUrl,  // API를 통해 접근 가능한 URL
-              is_empty: false
+          // 전체 이미지 목록 다시 불러오기 (DB와 동기화)
+          try {
+            const imagesResponse = await fetch(
+              getApiEndpoint(`/api/images/${user.user_id}`)
+            )
+            if (imagesResponse.ok) {
+              const imagesData = await imagesResponse.json()
+              if (imagesData.success && imagesData.images) {
+                // 캐시 버스터 추가 (타임스탬프)
+                const timestamp = new Date().getTime()
+                
+                // 이미지 슬롯 상태 업데이트
+                const updatedSlots: ImageSlot[] = [1, 2, 3, 4, 5].map(slotNum => {
+                  const image = imagesData.images.find((img: any) => img.slot_number === slotNum)
+                  
+                  if (image) {
+                    const imageUrl = getApiEndpoint(image.api_url) + `&t=${timestamp}`
+                    return {
+                      slot_number: slotNum,
+                      img_id: image.img_id,
+                      img_url: imageUrl,
+                      is_empty: false
+                    }
+                  } else {
+                    return {
+                      slot_number: slotNum,
+                      is_empty: true
+                    }
+                  }
+                })
+                
+                setImageSlots(updatedSlots)
+                
+                // 첫 이미지면 메인 이미지로 설정
+                const firstImage = updatedSlots.find(slot => !slot.is_empty)
+                if (firstImage && firstImage.img_url && !mainImageUrl) {
+                  setMainImageUrl(firstImage.img_url)
+                }
+              }
             }
+          } catch (refreshError) {
+            console.error('이미지 목록 새로고침 실패:', refreshError)
+            // 실패해도 로컬 상태 업데이트는 진행
+            const timestamp = new Date().getTime()
+            const imageUrl = getApiEndpoint(result.image.api_url) + `&t=${timestamp}`
             
-            return newSlots
-          })
-          
-          // 첫 이미지면 메인 이미지로 설정
-          const imageUrl = getApiEndpoint(result.image.api_url)
-          if (!mainImageUrl) {
-            setMainImageUrl(imageUrl)
+            setImageSlots(prevSlots => {
+              const newSlots = [...prevSlots]
+              const slotIndex = result.image.slot_number - 1
+              
+              newSlots[slotIndex] = {
+                slot_number: result.image.slot_number,
+                img_id: result.image.img_id,
+                img_url: imageUrl,
+                is_empty: false
+              }
+              
+              return newSlots
+            })
+            
+            if (!mainImageUrl) {
+              setMainImageUrl(imageUrl)
+            }
           }
           
           // Vision 분석 결과 표시
@@ -554,29 +598,70 @@ function Home() {
         const result = await response.json()
         console.log('✅ AI 이미지 생성 완료:', result)
         
-        // 슬롯 상태 업데이트
-        if (result.image && result.image.api_url) {
-          const imageUrl = getApiEndpoint(result.image.api_url)
-          
-          setImageSlots(prevSlots => {
-            const newSlots = [...prevSlots]
-            const slotIndex = result.image.slot_number - 1
-            
-            newSlots[slotIndex] = {
-              slot_number: result.image.slot_number,
-              img_id: result.image.img_id,
-              img_url: imageUrl,
-              is_empty: false
+        // 전체 이미지 목록 다시 불러오기 (DB와 동기화)
+        try {
+          const imagesResponse = await fetch(
+            getApiEndpoint(`/api/images/${user.user_id}`)
+          )
+          if (imagesResponse.ok) {
+            const imagesData = await imagesResponse.json()
+            if (imagesData.success && imagesData.images) {
+              // 캐시 버스터 추가 (타임스탬프)
+              const timestamp = new Date().getTime()
+              
+              // 이미지 슬롯 상태 업데이트
+              const updatedSlots: ImageSlot[] = [1, 2, 3, 4, 5].map(slotNum => {
+                const image = imagesData.images.find((img: any) => img.slot_number === slotNum)
+                
+                if (image) {
+                  const imageUrl = getApiEndpoint(image.api_url) + `&t=${timestamp}`
+                  return {
+                    slot_number: slotNum,
+                    img_id: image.img_id,
+                    img_url: imageUrl,
+                    is_empty: false
+                  }
+                } else {
+                  return {
+                    slot_number: slotNum,
+                    is_empty: true
+                  }
+                }
+              })
+              
+              setImageSlots(updatedSlots)
+              
+              // 생성된 이미지를 메인 이미지로 자동 설정
+              if (result.image && result.image.api_url) {
+                const mainImageUrl = getApiEndpoint(result.image.api_url) + `&t=${timestamp}`
+                setMainImageUrl(mainImageUrl)
+                console.log('✅ AI 이미지가 메인 화면에 표시되었습니다.')
+              }
             }
+          }
+        } catch (refreshError) {
+          console.error('이미지 목록 새로고침 실패:', refreshError)
+          // 실패해도 로컬 상태 업데이트는 진행
+          if (result.image && result.image.api_url) {
+            const timestamp = new Date().getTime()
+            const imageUrl = getApiEndpoint(result.image.api_url) + `&t=${timestamp}`
             
-            return newSlots
-          })
-          
-          // 생성된 이미지를 메인 이미지로 자동 설정
-          setMainImageUrl(imageUrl)
-          
-          // alert 제거하고 자동으로 표시
-          console.log('✅ AI 이미지가 메인 화면에 표시되었습니다.')
+            setImageSlots(prevSlots => {
+              const newSlots = [...prevSlots]
+              const slotIndex = result.image.slot_number - 1
+              
+              newSlots[slotIndex] = {
+                slot_number: result.image.slot_number,
+                img_id: result.image.img_id,
+                img_url: imageUrl,
+                is_empty: false
+              }
+              
+              return newSlots
+            })
+            
+            setMainImageUrl(imageUrl)
+          }
         }
         
       } else {
@@ -767,11 +852,12 @@ function Home() {
           <button 
             className="generate-summary-button"
             onClick={handleGenerateSummary}
-            disabled={isGeneratingSummary || messages.length === 0}
-            title="대화 내용 요약 생성"
+            disabled={isGeneratingSummary}
+            title="대화 요약 생성"
           >
             {isGeneratingSummary ? '⏳' : '📝'}
           </button>
+          
           <div className="chat-input-area">
             <input 
               ref={messageInputRef}

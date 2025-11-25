@@ -470,6 +470,8 @@
   font-size: 16px;
   outline: none;
   transition: border-color 0.2s;
+  background-color: #FFFFFF;
+  color: #333333;
 }
 
 .message-input:focus {
