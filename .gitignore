@@ -3,6 +3,9 @@
 .env.local
 *.key
 **/config/secrets.json
+*-key.json
+**/*-key.json
+tts-service-key.json
 
 # 🐍 Python (Vision AI)
 **/__pycache__/
